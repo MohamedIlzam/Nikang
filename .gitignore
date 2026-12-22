@@ -1,7 +1,15 @@
-# Dependencies
+# Dependencies & Maven / Java build outputs
 node_modules/
 frontend/node_modules/
+target/
 backend/target/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+!backend/.mvn/wrapper/maven-wrapper.jar
+backend/.mvn/timing.properties
 
 # Next.js / Frontend build outputs
 .next/
@@ -35,7 +43,9 @@ frontend/next-env.d.ts
 secrets/
 
 # Database backups and local development databases
+# Keep versioned Flyway migration scripts tracked
 *.sql
+!backend/src/main/resources/db/migration/**/*.sql
 *.dump
 *.bak
 *.sqlite
@@ -71,6 +81,9 @@ tests/playwright-report/
 Thumbs.db
 .idea/
 *.iml
+.classpath
+.project
+.settings/
 .vscode/*
 !.vscode/extensions.json
 *.swp
