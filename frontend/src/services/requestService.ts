@@ -1,0 +1,215 @@
+import { getRuntimeConfig } from "@/config/env";
+import { GUEST_PARTICIPANT_ID } from "@/data/mockData";
+import { ApiError, apiRequest } from "@/lib/api/httpClient";
+import { canRequestListing } from "@/lib/domain/listingTransitions";
+import {
+  assertMockHealthy,
+  loadMockStore,
+  updateMockStore,
+} from "@/mocks/mockStore";
+import type {
+  ActivityMessage,
+  ChatBubble,
+  CreateOfferInput,
+  ItemRequestSubmission,
+  OfferSubmission,
+  UserProfile,
+  WantedRequest,
+} from "@/types/marketplace";
+
+export interface RequestSubmissionResult {
+  readonly submission: ItemRequestSubmission;
+  readonly message: ActivityMessage | null;
+  readonly bubble: ChatBubble | null;
+}
+
+export interface OfferSubmissionResult {
+  readonly offer: OfferSubmission;
+  readonly message: ActivityMessage;
+  readonly bubble: ChatBubble;
+}
+
+export const requestService = {
+  async listRequests(): Promise<readonly ItemRequestSubmission[]> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<readonly ItemRequestSubmission[]>("/requests/mine");
+    }
+    assertMockHealthy();
+    return loadMockStore().requestedItems;
+  },
+
+  async listOffers(): Promise<readonly OfferSubmission[]> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<readonly OfferSubmission[]>("/offers/mine");
+    }
+    assertMockHealthy();
+    return loadMockStore().offers;
+  },
+
+  async submitItemRequest(
+    itemId: string,
+    note: string,
+    actor: UserProfile | null
+  ): Promise<RequestSubmissionResult> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<RequestSubmissionResult>(
+        `/listings/${encodeURIComponent(itemId)}/requests`,
+        {
+          method: "POST",
+          body: { note: note.trim() },
+        }
+      );
+    }
+
+    const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
+    const nowIso = new Date().toISOString();
+    let result: RequestSubmissionResult | null = null;
+
+    updateMockStore((store) => {
+      const target = store.items.find((item) => item.id === itemId);
+      if (!target) {
+        throw new ApiError("Listing not found.", 404, "LISTING_NOT_FOUND");
+      }
+      if (!canRequestListing(target)) {
+        throw new ApiError(
+          "This listing is no longer available for requests.",
+          409,
+          "LISTING_UNAVAILABLE"
+        );
+      }
+
+      const existing = store.requestedItems.find(
+        (entry) => entry.itemId === itemId && entry.status !== "CANCELLED"
+      );
+      if (existing) {
+        result = { submission: existing, message: null, bubble: null };
+        return store;
+      }
+
+      const submission: ItemRequestSubmission = {
+        id: `req-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        itemId,
+        requesterId: actorId,
+        note: note.trim(),
+        status: "PENDING",
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+
+      const msgId = `msg-req-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+      const text =
+        note.trim() ||
+        "Hi! I would love to collect this free item if it is still available.";
+
+      const message: ActivityMessage = {
+        id: msgId,
+        listingId: target.id,
+        wantedRequestId: null,
+        counterpartName: target.giver.displayName,
+        itemTitle: target.title,
+        town: target.location.town,
+        lastMessage: text,
+        lastMessageAt: nowIso,
+        participantIds: [target.giver.id, actorId],
+        unreadByParticipantIds: [target.giver.id],
+        type: "request",
+      };
+
+      const bubble: ChatBubble = {
+        id: `${msgId}-b1`,
+        conversationId: msgId,
+        senderId: actorId,
+        sender: "me",
+        text,
+        createdAt: nowIso,
+        readByParticipantIds: [actorId],
+      };
+
+      result = { submission, message, bubble };
+
+      return {
+        ...store,
+        requestedItems: [submission, ...store.requestedItems],
+        messages: [message, ...store.messages],
+        chatThreads: {
+          ...store.chatThreads,
+          [msgId]: [bubble],
+        },
+      };
+    });
+
+    if (!result) {
+      throw new ApiError("Could not submit request.", 500, "REQUEST_FAILED");
+    }
+    return result;
+  },
+
+  async submitOffer(
+    request: WantedRequest,
+    input: CreateOfferInput,
+    actor: UserProfile | null
+  ): Promise<OfferSubmissionResult> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<OfferSubmissionResult>(
+        `/wanted-requests/${encodeURIComponent(request.id)}/offers`,
+        {
+          method: "POST",
+          body: input,
+        }
+      );
+    }
+
+    const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
+    const nowIso = new Date().toISOString();
+
+    const offer: OfferSubmission = {
+      id: `offer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      requestId: request.id,
+      requestTitle: request.title,
+      itemSummary: input.itemSummary.trim(),
+      town: input.town,
+      availability: input.availability.trim(),
+      status: "PENDING",
+      createdAt: nowIso,
+    };
+
+    const msgId = `msg-offer-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+    const text = `Offered: ${offer.itemSummary} (${offer.availability})`;
+
+    const message: ActivityMessage = {
+      id: msgId,
+      listingId: null,
+      wantedRequestId: request.id,
+      counterpartName: request.requester.displayName,
+      itemTitle: request.title,
+      town: input.town,
+      lastMessage: text,
+      lastMessageAt: nowIso,
+      participantIds: [request.requester.id, actorId],
+      unreadByParticipantIds: [request.requester.id],
+      type: "offer",
+    };
+
+    const bubble: ChatBubble = {
+      id: `${msgId}-b1`,
+      conversationId: msgId,
+      senderId: actorId,
+      sender: "me",
+      text,
+      createdAt: nowIso,
+      readByParticipantIds: [actorId],
+    };
+
+    updateMockStore((store) => ({
+      ...store,
+      offers: [offer, ...store.offers],
+      messages: [message, ...store.messages],
+      chatThreads: {
+        ...store.chatThreads,
+        [msgId]: [bubble],
+      },
+    }));
+
+    return { offer, message, bubble };
+  },
+};

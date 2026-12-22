@@ -1,23 +1,24 @@
+import { isoFromOffsetMinutes } from "@/lib/date";
 import type {
   ActivityMessage,
   CategoryItem,
-  DemoUser,
+  ChatBubble,
   GuidelineItem,
-  LanguageCode,
   MarketplaceItem,
   RadiusOption,
+  Reservation,
   SearchSuggestion,
-  TranslatedCopy,
+  UserProfile,
   WantedRequest,
 } from "@/types/marketplace";
+
+export { COPY, LANGUAGE_OPTIONS, getCategoryLabel } from "@/i18n/translations";
 
 export const BRAND = {
   name: "Nikang",
   taglineDesktop: "100% Free · Sri Lanka",
   taglineMobile: "100% Free",
   footerTitle: "Nikang · Sri Lanka",
-  baseAvailableCount: 248,
-  baseWantedCount: 42,
 } as const;
 
 export const SRI_LANKA_TOWNS: readonly string[] = [
@@ -32,6 +33,18 @@ export const SRI_LANKA_TOWNS: readonly string[] = [
   "Kurunegala",
 ];
 
+export const TOWN_DISTRICTS: Readonly<Record<string, string>> = {
+  Kandy: "Kandy",
+  Colombo: "Colombo",
+  Peradeniya: "Kandy",
+  Malabe: "Colombo",
+  Wattegama: "Kandy",
+  Gampaha: "Gampaha",
+  Galle: "Galle",
+  Jaffna: "Jaffna",
+  Kurunegala: "Kurunegala",
+};
+
 export const RADIUS_OPTIONS: readonly {
   readonly value: RadiusOption;
   readonly label: string;
@@ -42,152 +55,21 @@ export const RADIUS_OPTIONS: readonly {
   { value: "all", label: "Islandwide" },
 ];
 
-export const LANGUAGE_OPTIONS: readonly {
-  readonly code: LanguageCode;
-  readonly shortLabel: string;
-  readonly fullLabel: string;
-}[] = [
-  { code: "en", shortLabel: "EN", fullLabel: "English" },
-  { code: "si", shortLabel: "සිං", fullLabel: "සිංහල" },
-  { code: "ta", shortLabel: "தமிழ்", fullLabel: "தமிழ்" },
-];
-
-export const COPY: Readonly<Record<LanguageCode, TranslatedCopy>> = {
-  en: {
-    badgeDesktop: "Zero-cost community sharing · No buying, selling, or bidding",
-    badgeMobile: "Zero-cost sharing · No money",
-    heroTitle: "Share what you don't need. Find what helps today.",
-    heroSubtitle:
-      "Browse free items offered by neighbours, students, and families across Sri Lanka—or post a wanted request when you can't find what you need.",
-    giveAwayCta: "Give Away an Item",
-    browseNav: "Browse Free Items",
-    wantedNav: "Wanted Requests",
-    activityNav: "My Activity",
-    signIn: "Sign in",
-    searchPlaceholderDesktop:
-      "Search Casio calculator, study table, textbooks, rice cooker...",
-    searchPlaceholderMobile: "Search calculator, study table...",
-    searchButton: "Search",
-    cantFind: "Can't find what you need?",
-    createWantedCta: "Create a Wanted Request",
-    exploreCategories: "Explore categories",
-    urgentHeadingPrefix: "Urgent pickups near",
-    urgentSubtitle: "Items that need to be collected within 48 hours",
-    viewAllUrgent: "View all urgent",
-    recentHeading: "Recently added & nearby",
-    recentSubtitle: "Available now · Pick up directly from neighbours",
-    wantedHeading: "What people in the community are looking for",
-    wantedSubtitle:
-      "Have one of these at home? Offer it directly to a neighbour who needs it.",
-    postWantedCta: "Post a Wanted Request",
-    offerItemCta: "Offer Item",
-    footerTagline:
-      "Community-driven zero-cost sharing. No money, no fees, no commercial listings.",
-  },
-  si: {
-    badgeDesktop: "මුදල් රහිත ප්‍රජා බෙදාගැනීම · විකිණීම් හෝ ලංසු නැත",
-    badgeMobile: "නොමිලේ බෙදාගැනීම · මුදල් නැත",
-    heroTitle: "ඔබට අවශ්‍ය නැති දේ බෙදාගන්න. අද උදව්වක් සොයාගන්න.",
-    heroSubtitle:
-      "ශ්‍රී ලංකාව පුරා අසල්වැසියන් සහ සිසුන් නොමිලේ ලබා දෙන භාණ්ඩ බලන්න—හෝ ඔබට අවශ්‍ය දෙයක් ඉල්ලුම් කරන්න.",
-    giveAwayCta: "භාණ්ඩයක් දෙන්න",
-    browseNav: "නොමිලේ භාණ්ඩ",
-    wantedNav: "ඉල්ලීම්",
-    activityNav: "මගේ ක්‍රියාකාරකම්",
-    signIn: "පිවිසෙන්න",
-    searchPlaceholderDesktop:
-      "කැල්කියුලේටර්, අධ්‍යයන මේසය, පොත්, රයිස් කුකර් සොයන්න...",
-    searchPlaceholderMobile: "කැල්කියුලේටර්, මේසය සොයන්න...",
-    searchButton: "සොයන්න",
-    cantFind: "ඔබට අවශ්‍ය දේ හමු නොවුණාද?",
-    createWantedCta: "ඉල්ලීමක් පළ කරන්න",
-    exploreCategories: "ප්‍රවර්ග ගවේෂණය කරන්න",
-    urgentHeadingPrefix: "හදිසි එකතු කිරීම් —",
-    urgentSubtitle: "පැය 48ක් ඇතුළත ලබාගත යුතු භාණ්ඩ",
-    viewAllUrgent: "හදිසි සියල්ල බලන්න",
-    recentHeading: "මෑතකදී එක් කළ සහ අවට",
-    recentSubtitle: "දැන් ලබාගත හැක · අසල්වැසියන්ගෙන් කෙලින්ම ලබාගන්න",
-    wantedHeading: "ප්‍රජාවේ අය සොයන දේවල්",
-    wantedSubtitle:
-      "මෙයින් එකක් ඔබේ නිවසේ තිබේද? අවශ්‍ය අසල්වැසියෙකුට කෙලින්ම දෙන්න.",
-    postWantedCta: "ඉල්ලීමක් පළ කරන්න",
-    offerItemCta: "භාණ්ඩය දෙන්න",
-    footerTagline:
-      "ප්‍රජා මූලික නොමිලේ බෙදාගැනීම. මුදල් නැත, ගාස්තු නැත, වාණිජ දැන්වීම් නැත.",
-  },
-  ta: {
-    badgeDesktop: "பணமில்லா சமூகப் பகிர்வு · விற்பனையோ ஏலமோ இல்லை",
-    badgeMobile: "இலவசப் பகிர்வு · பணமில்லை",
-    heroTitle: "தேவையில்லாததைப் பகிருங்கள். இன்று உதவுவதைக் கண்டறியுங்கள்.",
-    heroSubtitle:
-      "இலங்கை முழுவதும் அயலவர்கள் மற்றும் மாணவர்கள் இலவசமாக வழங்கும் பொருட்களைப் பாருங்கள்—அல்லது தேவையானதைக் கோருங்கள்.",
-    giveAwayCta: "பொருளை வழங்குங்கள்",
-    browseNav: "இலவசப் பொருட்கள்",
-    wantedNav: "தேவைக் கோரிக்கைகள்",
-    activityNav: "எனது செயல்பாடு",
-    signIn: "உள்நுழைக",
-    searchPlaceholderDesktop:
-      "கால்குலேட்டர், படிப்பு மேசை, புத்தகங்கள், ரைஸ் குக்கர் தேடுக...",
-    searchPlaceholderMobile: "கால்குலேட்டர், மேசை தேடுக...",
-    searchButton: "தேடு",
-    cantFind: "தேடியது கிடைக்கவில்லையா?",
-    createWantedCta: "தேவைக் கோரிக்கையை உருவாக்குக",
-    exploreCategories: "வகைகளைப் பார்க்கவும்",
-    urgentHeadingPrefix: "அவசரப் பொருட்கள் —",
-    urgentSubtitle: "48 மணி நேரத்திற்குள் சேகரிக்க வேண்டிய பொருட்கள்",
-    viewAllUrgent: "அவசர அனைத்தும்",
-    recentHeading: "சமீபத்தில் சேர்க்கப்பட்டவை & அருகிலுள்ளவை",
-    recentSubtitle: "இப்போது கிடைக்கும் · அயலவர்களிடம் நேரடியாகப் பெறுக",
-    wantedHeading: "சமூகத்தினர் தேடும் பொருட்கள்",
-    wantedSubtitle:
-      "இவற்றில் ஒன்று வீட்டில் உள்ளதா? தேவைப்படும் அயலவருக்கு நேரடியாக வழங்குங்கள்.",
-    postWantedCta: "தேவைக் கோரிக்கை இடுக",
-    offerItemCta: "பொருள் வழங்க",
-    footerTagline:
-      "சமூகத்தால் இயக்கப்படும் இலவசப் பகிர்வு. பணம் இல்லை, கட்டணம் இல்லை, வணிக விளம்பரங்கள் இல்லை.",
-  },
-};
-
 export const CATEGORIES: readonly CategoryItem[] = [
-  { id: "all", label: "All Items", icon: "apps", featured: true },
-  { id: "electronics", label: "Electronics", icon: "devices", featured: true },
-  {
-    id: "computers",
-    label: "Computers & Accessories",
-    icon: "computer",
-    featured: true,
-  },
-  { id: "furniture", label: "Furniture", icon: "chair", featured: true },
-  {
-    id: "books",
-    label: "Books & Education",
-    icon: "menu_book",
-    featured: true,
-  },
-  {
-    id: "kitchen",
-    label: "Home & Kitchen",
-    icon: "kitchen",
-    featured: true,
-  },
-  {
-    id: "sports",
-    label: "Sports & Hobbies",
-    icon: "pedal_bike",
-    featured: true,
-  },
-  {
-    id: "repairable",
-    label: "Repairable & Broken",
-    icon: "build",
-    featured: true,
-  },
-  { id: "baby", label: "Baby & Children", icon: "child_care" },
-  { id: "clothing", label: "Clothing & Footwear", icon: "checkroom" },
-  { id: "garden", label: "Plants & Garden", icon: "potted_plant" },
-  { id: "tools", label: "Tools & Hardware", icon: "handyman" },
-  { id: "medical", label: "Health & Mobility", icon: "medical_services" },
-  { id: "stationery", label: "Stationery & Art", icon: "edit" },
+  { id: "all", icon: "apps", featured: true },
+  { id: "electronics", icon: "devices", featured: true },
+  { id: "computers", icon: "computer", featured: true },
+  { id: "furniture", icon: "chair", featured: true },
+  { id: "books", icon: "menu_book", featured: true },
+  { id: "kitchen", icon: "kitchen", featured: true },
+  { id: "sports", icon: "pedal_bike", featured: true },
+  { id: "repairable", icon: "build", featured: true },
+  { id: "baby", icon: "child_care" },
+  { id: "clothing", icon: "checkroom" },
+  { id: "garden", icon: "potted_plant" },
+  { id: "tools", icon: "handyman" },
+  { id: "medical", icon: "medical_services" },
+  { id: "stationery", icon: "edit" },
 ];
 
 export const RECENT_SEARCHES: readonly SearchSuggestion[] = [
@@ -204,337 +86,542 @@ export const POPULAR_SEARCHES: readonly SearchSuggestion[] = [
   { id: "pop-2", query: "Dell computer monitor", icon: "trending_up" },
 ];
 
-export const INITIAL_ITEMS: readonly MarketplaceItem[] = [
+export const GUEST_PARTICIPANT_ID = "guest-local";
+
+export const DEMO_USERS: readonly UserProfile[] = [
   {
-    id: "urgent-table-fan",
-    title: '12" Electric Table Fan (3-Speed)',
-    summary: "Good condition · Moving out tomorrow",
-    description:
-      "Reliable 12-inch table fan with three speed settings and working oscillation. Giving it away because we are moving hostels tomorrow morning. Dust cleaned and tested before listing.",
-    category: "electronics",
-    condition: "Good",
-    status: "urgent",
-    badgeLabel: "Collect Today",
-    imageUrl: "/images/item_table_fan.jpg",
+    id: "user-kavindi",
+    name: "Kavindi Silva",
     town: "Kandy",
-    district: "Kandy",
-    distanceKm: 1.2,
-    postedLabel: "Posted 1h ago",
-    postedMinutesAgo: 60,
-    isUrgent: true,
-    deadlineLabel: "Collect Today",
-    deadlineHours: 8,
-    giverName: "Tharindu M.",
-    giverRole: "University of Peradeniya student",
-    pickupNotes: "Available today between 4:00 PM and 8:00 PM near Katugastota Road.",
-    handoverSpot: "Public junction outside Katugastota bus stand",
+    role: "Community member",
+    isVerified: false,
+    isDemo: true,
   },
   {
-    id: "urgent-study-table",
-    title: "Wooden Study Table with Drawer",
-    summary: "Sturdy teak · Minor surface scratches",
-    description:
-      "Solid teak study desk with one smooth-sliding drawer. There are minor pen marks and light scratches on the tabletop, but the frame is completely sturdy. Best collected by tuk-tuk or small van.",
-    category: "furniture",
-    condition: "Good",
-    status: "urgent",
-    badgeLabel: "Collect by Dec 24",
-    imageUrl: "/images/item_study_table.jpg",
-    town: "Peradeniya",
-    district: "Kandy",
-    distanceKm: 2.5,
-    postedLabel: "Posted 3h ago",
-    postedMinutesAgo: 180,
-    isUrgent: true,
-    deadlineLabel: "Collect by Dec 24",
-    deadlineHours: 36,
-    giverName: "Dilani W.",
-    giverRole: "Local family member",
-    pickupNotes: "Ground-floor pickup so it is easy to carry out. Please bring someone to help load.",
-    handoverSpot: "Peradeniya Galaha Road lane entrance",
-  },
-  {
-    id: "urgent-rice-cooker",
-    title: "1.8L Electric Rice Cooker",
-    summary: "Working well · Includes inner pot",
-    description:
-      "Everyday 1.8-litre electric rice cooker with keep-warm mode, original power cord, and clean inner pot. Switched to a larger family cooker so passing this on free to someone who needs it.",
-    category: "kitchen",
-    condition: "Good",
-    status: "urgent",
-    badgeLabel: "Collect by Dec 23",
-    imageUrl: "/images/item_rice_cooker.jpg",
-    town: "Wattegama",
-    district: "Kandy",
-    distanceKm: 6.4,
-    postedLabel: "Posted 4h ago",
-    postedMinutesAgo: 240,
-    isUrgent: true,
-    deadlineLabel: "Collect by Dec 23",
-    deadlineHours: 22,
-    giverName: "Roshan K.",
-    giverRole: "Verified neighbour",
-    pickupNotes: "Tested this morning. Ready in a cardboard box for quick pickup.",
-    handoverSpot: "Wattegama town clock tower area",
-  },
-  {
-    id: "item-casio-calculator",
-    title: "Casio fx-991EX Scientific Calculator",
-    summary: "Like New · Posted 45m ago",
-    description:
-      "Authentic Casio fx-991EX ClassWiz scientific calculator in great working condition with slide cover. Perfect for A/L Combined Maths, Physics, or first-year Engineering exams.",
-    category: "books",
-    condition: "Like New",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_calculator.jpg",
-    town: "Peradeniya",
-    district: "Kandy",
-    distanceKm: 1.8,
-    postedLabel: "Posted 45m ago",
-    postedMinutesAgo: 45,
-    isUrgent: false,
-    giverName: "Sasindu R.",
-    giverRole: "Engineering graduate",
-    pickupNotes: "Happy to hand this over to an A/L or university student after 5:00 PM.",
-    handoverSpot: "Peradeniya campus library main steps",
-  },
-  {
-    id: "item-dell-monitor",
-    title: 'Used Dell 22" IPS Monitor',
-    summary: "Good · VGA & HDMI · 2h ago",
-    description:
-      "Clean 22-inch Dell IPS monitor with crisp colours, no dead pixels, and adjustable stand. Includes power cable and HDMI lead—ideal for remote work or coding students.",
-    category: "computers",
-    condition: "Good",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_monitor.jpg",
+    id: "user-ashan",
+    name: "Ashan Fernando",
     town: "Colombo",
-    district: "Colombo",
-    distanceKm: 3.1,
-    postedLabel: "Posted 2h ago",
-    postedMinutesAgo: 120,
-    isUrgent: false,
-    giverName: "Achini P.",
-    giverRole: "Software engineer",
-    pickupNotes: "Available weekday evenings in Colombo 05 near Havelock Town.",
-    handoverSpot: "Havelock Town public parking entrance",
+    role: "Student & sharer",
+    isVerified: false,
+    isDemo: true,
   },
   {
-    id: "item-textbooks-set",
-    title: "Engineering & Physics Textbooks (Set of 5)",
-    summary: "Good · Posted 3h ago",
-    description:
-      "Bundle of five undergraduate textbooks covering Fundamentals of Physics, Electrodynamics, Classical Mechanics, and Engineering Mathematics. Light pencil highlights inside.",
-    category: "books",
-    condition: "Good",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_textbooks.jpg",
-    town: "Kandy",
-    district: "Kandy",
-    distanceKm: 2.0,
-    postedLabel: "Posted 3h ago",
-    postedMinutesAgo: 180,
-    isUrgent: false,
-    giverName: "Prof. N. Jayasuriya",
-    giverRole: "Retired lecturer",
-    pickupNotes: "Best taken together as one study set; bring a sturdy backpack or tote.",
-    handoverSpot: "Kandy City Centre front plaza",
-  },
-  {
-    id: "item-office-chair",
-    title: "Ergonomic Mesh Office Chair",
-    summary: "Fair · Height lever works · 5h ago",
-    description:
-      "Breathable black mesh desk chair with working gas-lift height lever and rolling castors. Left armrest pad shows minor wear, but the seat and backrest remain supportive.",
-    category: "furniture",
-    condition: "Fair",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_office_chair.jpg",
-    town: "Malabe",
-    district: "Colombo",
-    distanceKm: 4.5,
-    postedLabel: "Posted 5h ago",
-    postedMinutesAgo: 300,
-    isUrgent: false,
-    giverName: "Ishara D.",
-    giverRole: "SLIIT alumnus",
-    pickupNotes: "Fits in the back of a standard car or tuk-tuk. Pickup after 6:00 PM.",
-    handoverSpot: "Malabe junction supermarket car park",
-  },
-  {
-    id: "item-mountain-bicycle",
-    title: '26" Mountain Bicycle (Needs Brake Cable)',
-    summary: "Repairable · Posted 6h ago",
-    description:
-      "Sturdy 26-inch steel frame mountain bike. Tyres hold air and gears shift cleanly, though the rear brake cable needs replacing before daily riding. Great weekend repair project.",
-    category: "repairable",
-    condition: "Repairable",
-    status: "repairable",
-    badgeLabel: "Repairable",
-    imageUrl: "/images/item_bicycle.jpg",
-    town: "Gampaha",
-    district: "Gampaha",
-    distanceKm: 5.2,
-    postedLabel: "Posted 6h ago",
-    postedMinutesAgo: 360,
-    isUrgent: false,
-    giverName: "Chamara S.",
-    giverRole: "Community member",
-    pickupNotes: "Please inspect brakes before riding—recommend wheeling or loading into a vehicle.",
-    handoverSpot: "Gampaha railway station gate",
-  },
-  {
-    id: "item-teak-desk",
-    title: "Compact Teak Study Desk",
-    summary: "Good · Posted 9h ago",
-    description:
-      "Space-saving teak writing desk suitable for smaller boarding rooms or kids' study corners. Finished with a matte coat and easy to carry between two people.",
-    category: "furniture",
-    condition: "Good",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_study_table.jpg",
-    town: "Kurunegala",
-    district: "Kurunegala",
-    distanceKm: 3.4,
-    postedLabel: "Posted 9h ago",
-    postedMinutesAgo: 540,
-    isUrgent: false,
-    giverName: "Mahesh L.",
-    giverRole: "Local neighbour",
-    pickupNotes: "Free any day before 7:00 PM near Colombo Road.",
-    handoverSpot: "Kurunegala Lake Round entrance",
-  },
-  {
-    id: "item-singer-fan",
-    title: 'Singer 12" Table Fan',
-    summary: "Like New · Posted 1d ago",
-    description:
-      "Quiet Singer 12-inch table fan used for only one semester. Original grille and switch buttons are spotless—ideal for coastal heat or study rooms.",
-    category: "electronics",
-    condition: "Like New",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_table_fan.jpg",
-    town: "Galle",
-    district: "Galle",
-    distanceKm: 4.1,
-    postedLabel: "Posted 1d ago",
-    postedMinutesAgo: 1440,
-    isUrgent: false,
-    giverName: "Piumi H.",
-    giverRole: "Verified neighbour",
-    pickupNotes: "Available weekends in Karapitiya / Galle town.",
-    handoverSpot: "Galle town bus terminal side entrance",
-  },
-  {
-    id: "item-abans-cooker",
-    title: "Abans 1.8L Rice Cooker",
-    summary: "Good · Posted 1d ago",
-    description:
-      "Dependable Abans 1.8L rice cooker complete with steamer tray and measuring cup. Cleaned thoroughly and ready for another kitchen.",
-    category: "kitchen",
-    condition: "Good",
-    status: "available",
-    badgeLabel: "Free · Available",
-    imageUrl: "/images/item_rice_cooker.jpg",
+    id: "user-meena",
+    name: "Meena Rajendran",
     town: "Jaffna",
-    district: "Jaffna",
-    distanceKm: 2.9,
-    postedLabel: "Posted 1d ago",
-    postedMinutesAgo: 1560,
-    isUrgent: false,
-    giverName: "Sivakumar T.",
-    giverRole: "Community member",
-    pickupNotes: "Morning pickups between 8:00 AM and 11:00 AM near Nallur.",
-    handoverSpot: "Nallur Kovil public walkway",
+    role: "Local neighbour",
+    isVerified: false,
+    isDemo: true,
   },
 ];
 
-export const INITIAL_WANTED_REQUESTS: readonly WantedRequest[] = [
-  {
-    id: "wanted-study-table",
-    title: "Wooden Study Table for University Dorm",
-    category: "furniture",
-    categoryLabel: "Furniture",
-    description:
-      "Looking for a sturdy desk for final year thesis work. Any fair condition is fine—I can collect by tuk-tuk.",
-    town: "Malabe",
-    radiusKm: 10,
-    requesterName: "Kavinda P.",
-    neededBy: "Needed by Jan 10",
-    postedLabel: "Posted 2h ago",
-  },
-  {
-    id: "wanted-calculator",
-    title: "Scientific Calculator for A/L Student",
-    category: "books",
-    categoryLabel: "Books & Education",
-    description:
-      "Need a working Casio fx-991 or similar scientific calculator for my younger sister's Combined Maths classes.",
-    town: "Kandy",
-    radiusKm: 15,
-    requesterName: "Nimali S.",
-    neededBy: "Needed by Jan 05",
-    postedLabel: "Posted 5h ago",
-  },
-  {
-    id: "wanted-stroller",
-    title: "Foldable Baby Stroller",
-    category: "baby",
-    categoryLabel: "Baby & Children",
-    description:
-      "Looking for a clean, working stroller for our 8-month-old. Happy to pass it on again when she outgrows it.",
-    town: "Colombo",
-    radiusKm: 10,
-    requesterName: "Fathima R.",
-    neededBy: "Flexible timing",
-    postedLabel: "Posted 1d ago",
-  },
-  {
-    id: "wanted-monitor",
-    title: "Spare External Monitor for Coding Classes",
-    category: "computers",
-    categoryLabel: "Computers & Accessories",
-    description:
-      "Setting up a small weekend computer study corner for O/L students in Peradeniya. Any HDMI or VGA display helps.",
-    town: "Peradeniya",
-    radiusKm: 15,
-    requesterName: "Harsha G.",
-    neededBy: "Needed by Jan 15",
-    postedLabel: "Posted 1d ago",
-  },
-  {
-    id: "wanted-rice-cooker",
-    title: "Small Electric Rice Cooker for Boarding Room",
-    category: "kitchen",
-    categoryLabel: "Home & Kitchen",
-    description:
-      "First-year nursing student moving to Kurunegala next week. A small working cooker would save a lot of time.",
-    town: "Kurunegala",
-    radiusKm: 20,
-    requesterName: "Sewwandi N.",
-    neededBy: "Needed by Jan 03",
-    postedLabel: "Posted 2d ago",
-  },
-  {
-    id: "wanted-repair-bike",
-    title: "Repairable Adult Bicycle Frame",
-    category: "repairable",
-    categoryLabel: "Repairable & Broken",
-    description:
-      "Happy to fix flat tyres, rusted chains, or cables myself to commute between Galle town and work.",
-    town: "Galle",
-    radiusKm: 15,
-    requesterName: "Nuwan B.",
-    neededBy: "Flexible timing",
-    postedLabel: "Posted 2d ago",
-  },
-];
+export function createInitialItems(nowMs: number = Date.now()): readonly MarketplaceItem[] {
+  const futureHours = (hours: number) =>
+    new Date(nowMs + hours * 3_600_000).toISOString();
+
+  return [
+    {
+      id: "urgent-table-fan",
+      title: '12" Electric Table Fan (3-Speed)',
+      summary: "Good condition · Moving out tomorrow",
+      description:
+        "Reliable 12-inch table fan with three speed settings and working oscillation. Giving it away because we are moving hostels tomorrow morning. Dust cleaned and tested before listing.",
+      category: "electronics",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: true,
+      deadlineAt: futureHours(6),
+      images: [
+        {
+          id: "img-table-fan-1",
+          url: "/images/item_table_fan.jpg",
+          alt: '12" Electric Table Fan (3-Speed)',
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Kandy", district: "Kandy", distanceKm: 1.2 },
+      privateHandover: {
+        pickupNotes:
+          "Available today between 4:00 PM and 8:00 PM near Katugastota Road.",
+        handoverSpot: "Public junction outside Katugastota bus stand",
+      },
+      giver: {
+        id: "member-tharindu",
+        displayName: "Tharindu M.",
+        role: "University of Peradeniya student",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(60, nowMs),
+      updatedAt: isoFromOffsetMinutes(60, nowMs),
+    },
+    {
+      id: "urgent-study-table",
+      title: "Wooden Study Table with Drawer",
+      summary: "Sturdy teak · Minor surface scratches",
+      description:
+        "Solid teak study desk with one smooth-sliding drawer. There are minor pen marks and light scratches on the tabletop, but the frame is completely sturdy. Best collected by tuk-tuk or small van.",
+      category: "furniture",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: true,
+      deadlineAt: futureHours(36),
+      images: [
+        {
+          id: "img-study-table-1",
+          url: "/images/item_study_table.jpg",
+          alt: "Wooden Study Table with Drawer",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Peradeniya", district: "Kandy", distanceKm: 2.5 },
+      privateHandover: {
+        pickupNotes:
+          "Ground-floor pickup so it is easy to carry out. Please bring someone to help load.",
+        handoverSpot: "Peradeniya Galaha Road lane entrance",
+      },
+      giver: {
+        id: "member-dilani",
+        displayName: "Dilani W.",
+        role: "Local family member",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(180, nowMs),
+      updatedAt: isoFromOffsetMinutes(180, nowMs),
+    },
+    {
+      id: "urgent-rice-cooker",
+      title: "1.8L Electric Rice Cooker",
+      summary: "Working well · Includes inner pot",
+      description:
+        "Everyday 1.8-litre electric rice cooker with keep-warm mode, original power cord, and clean inner pot. Switched to a larger family cooker so passing this on free to someone who needs it.",
+      category: "kitchen",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: true,
+      deadlineAt: futureHours(20),
+      images: [
+        {
+          id: "img-rice-cooker-1",
+          url: "/images/item_rice_cooker.jpg",
+          alt: "1.8L Electric Rice Cooker",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Wattegama", district: "Kandy", distanceKm: 6.4 },
+      privateHandover: {
+        pickupNotes:
+          "Tested this morning. Ready in a cardboard box for quick pickup.",
+        handoverSpot: "Wattegama town clock tower area",
+      },
+      giver: {
+        id: "member-roshan",
+        displayName: "Roshan K.",
+        role: "Verified neighbour",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(240, nowMs),
+      updatedAt: isoFromOffsetMinutes(240, nowMs),
+    },
+    {
+      id: "item-casio-calculator",
+      title: "Casio fx-991EX Scientific Calculator",
+      summary: "Like New · Ideal for A/L & Engineering",
+      description:
+        "Authentic Casio fx-991EX ClassWiz scientific calculator in great working condition with slide cover. Perfect for A/L Combined Maths, Physics, or first-year Engineering exams.",
+      category: "books",
+      condition: "LIKE_NEW",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-calculator-1",
+          url: "/images/item_calculator.jpg",
+          alt: "Casio fx-991EX Scientific Calculator",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Peradeniya", district: "Kandy", distanceKm: 1.8 },
+      privateHandover: {
+        pickupNotes:
+          "Happy to hand this over to an A/L or university student after 5:00 PM.",
+        handoverSpot: "Peradeniya campus library main steps",
+      },
+      giver: {
+        id: "member-sasindu",
+        displayName: "Sasindu R.",
+        role: "Engineering graduate",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(45, nowMs),
+      updatedAt: isoFromOffsetMinutes(45, nowMs),
+    },
+    {
+      id: "item-dell-monitor",
+      title: 'Used Dell 22" IPS Monitor',
+      summary: "Good · VGA & HDMI included",
+      description:
+        "Clean 22-inch Dell IPS monitor with crisp colours, no dead pixels, and adjustable stand. Includes power cable and HDMI lead—ideal for remote work or coding students.",
+      category: "computers",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-monitor-1",
+          url: "/images/item_monitor.jpg",
+          alt: 'Used Dell 22" IPS Monitor',
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Colombo", district: "Colombo", distanceKm: 3.1 },
+      privateHandover: {
+        pickupNotes: "Available weekday evenings in Colombo 05 near Havelock Town.",
+        handoverSpot: "Havelock Town public parking entrance",
+      },
+      giver: {
+        id: "member-achini",
+        displayName: "Achini P.",
+        role: "Software engineer",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(120, nowMs),
+      updatedAt: isoFromOffsetMinutes(120, nowMs),
+    },
+    {
+      id: "item-textbooks-set",
+      title: "Engineering & Physics Textbooks (Set of 5)",
+      summary: "Good · Complete semester study bundle",
+      description:
+        "Bundle of five undergraduate textbooks covering Fundamentals of Physics, Electrodynamics, Classical Mechanics, and Engineering Mathematics. Light pencil highlights inside.",
+      category: "books",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-textbooks-1",
+          url: "/images/item_textbooks.jpg",
+          alt: "Engineering & Physics Textbooks (Set of 5)",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Kandy", district: "Kandy", distanceKm: 2.0 },
+      privateHandover: {
+        pickupNotes:
+          "Best taken together as one study set; bring a sturdy backpack or tote.",
+        handoverSpot: "Kandy City Centre front plaza",
+      },
+      giver: {
+        id: "member-jayasuriya",
+        displayName: "Prof. N. Jayasuriya",
+        role: "Retired lecturer",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(180, nowMs),
+      updatedAt: isoFromOffsetMinutes(180, nowMs),
+    },
+    {
+      id: "item-office-chair",
+      title: "Ergonomic Mesh Office Chair",
+      summary: "Fair · Height lever works",
+      description:
+        "Breathable black mesh desk chair with working gas-lift height lever and rolling castors. Left armrest pad shows minor wear, but the seat and backrest remain supportive.",
+      category: "furniture",
+      condition: "FAIR",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-chair-1",
+          url: "/images/item_office_chair.jpg",
+          alt: "Ergonomic Mesh Office Chair",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Malabe", district: "Colombo", distanceKm: 4.5 },
+      privateHandover: {
+        pickupNotes:
+          "Fits in the back of a standard car or tuk-tuk. Pickup after 6:00 PM.",
+        handoverSpot: "Malabe junction supermarket car park",
+      },
+      giver: {
+        id: "member-ishara",
+        displayName: "Ishara D.",
+        role: "SLIIT alumnus",
+        isVerified: false,
+      },
+      createdAt: isoFromOffsetMinutes(300, nowMs),
+      updatedAt: isoFromOffsetMinutes(300, nowMs),
+    },
+    {
+      id: "item-mountain-bicycle",
+      title: '26" Mountain Bicycle (Needs Brake Cable)',
+      summary: "Repairable · Tyres hold air",
+      description:
+        "Sturdy 26-inch steel frame mountain bike. Tyres hold air and gears shift cleanly, though the rear brake cable needs replacing before daily riding. Great weekend repair project.",
+      category: "repairable",
+      condition: "REPAIRABLE",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-bicycle-1",
+          url: "/images/item_bicycle.jpg",
+          alt: '26" Mountain Bicycle (Needs Brake Cable)',
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Gampaha", district: "Gampaha", distanceKm: 5.2 },
+      privateHandover: {
+        pickupNotes:
+          "Please inspect brakes before riding—recommend wheeling or loading into a vehicle.",
+        handoverSpot: "Gampaha railway station gate",
+      },
+      giver: {
+        id: "member-chamara",
+        displayName: "Chamara S.",
+        role: "Community member",
+        isVerified: false,
+      },
+      createdAt: isoFromOffsetMinutes(360, nowMs),
+      updatedAt: isoFromOffsetMinutes(360, nowMs),
+    },
+    {
+      id: "item-teak-desk",
+      title: "Compact Teak Study Desk",
+      summary: "Good · Space-saving size",
+      description:
+        "Space-saving teak writing desk suitable for smaller boarding rooms or kids' study corners. Finished with a matte coat and easy to carry between two people.",
+      category: "furniture",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-teak-desk-1",
+          url: "/images/item_study_table.jpg",
+          alt: "Compact Teak Study Desk",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Kurunegala", district: "Kurunegala", distanceKm: 3.4 },
+      privateHandover: {
+        pickupNotes: "Free any day before 7:00 PM near Colombo Road.",
+        handoverSpot: "Kurunegala Lake Round entrance",
+      },
+      giver: {
+        id: "member-mahesh",
+        displayName: "Mahesh L.",
+        role: "Local neighbour",
+        isVerified: false,
+      },
+      createdAt: isoFromOffsetMinutes(540, nowMs),
+      updatedAt: isoFromOffsetMinutes(540, nowMs),
+    },
+    {
+      id: "item-singer-fan",
+      title: 'Singer 12" Table Fan',
+      summary: "Like New · Used one semester",
+      description:
+        "Quiet Singer 12-inch table fan used for only one semester. Original grille and switch buttons are spotless—ideal for coastal heat or study rooms.",
+      category: "electronics",
+      condition: "LIKE_NEW",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-singer-fan-1",
+          url: "/images/item_table_fan.jpg",
+          alt: 'Singer 12" Table Fan',
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Galle", district: "Galle", distanceKm: 4.1 },
+      privateHandover: {
+        pickupNotes: "Available weekends in Karapitiya / Galle town.",
+        handoverSpot: "Galle town bus terminal side entrance",
+      },
+      giver: {
+        id: "member-piumi",
+        displayName: "Piumi H.",
+        role: "Verified neighbour",
+        isVerified: true,
+      },
+      createdAt: isoFromOffsetMinutes(1440, nowMs),
+      updatedAt: isoFromOffsetMinutes(1440, nowMs),
+    },
+    {
+      id: "item-abans-cooker",
+      title: "Abans 1.8L Rice Cooker",
+      summary: "Good · Includes steamer tray",
+      description:
+        "Dependable Abans 1.8L rice cooker complete with steamer tray and measuring cup. Cleaned thoroughly and ready for another kitchen.",
+      category: "kitchen",
+      condition: "GOOD",
+      status: "AVAILABLE",
+      isUrgent: false,
+      deadlineAt: null,
+      images: [
+        {
+          id: "img-abans-cooker-1",
+          url: "/images/item_rice_cooker.jpg",
+          alt: "Abans 1.8L Rice Cooker",
+          sortOrder: 0,
+        },
+      ],
+      location: { town: "Jaffna", district: "Jaffna", distanceKm: 2.9 },
+      privateHandover: {
+        pickupNotes: "Morning pickups between 8:00 AM and 11:00 AM near Nallur.",
+        handoverSpot: "Nallur Kovil public walkway",
+      },
+      giver: {
+        id: "member-sivakumar",
+        displayName: "Sivakumar T.",
+        role: "Community member",
+        isVerified: false,
+      },
+      createdAt: isoFromOffsetMinutes(1560, nowMs),
+      updatedAt: isoFromOffsetMinutes(1560, nowMs),
+    },
+  ];
+}
+
+export function createInitialWantedRequests(
+  nowMs: number = Date.now()
+): readonly WantedRequest[] {
+  const daysLater = (days: number) =>
+    new Date(nowMs + days * 86_400_000).toISOString();
+
+  return [
+    {
+      id: "wanted-study-table",
+      title: "Wooden Study Table for University Dorm",
+      category: "furniture",
+      description:
+        "Looking for a sturdy desk for final year thesis work. Any fair condition is fine—I can collect by tuk-tuk.",
+      town: "Malabe",
+      district: "Colombo",
+      radiusKm: 10,
+      requester: {
+        id: "member-kavinda",
+        displayName: "Kavinda P.",
+        role: "University student",
+        isVerified: true,
+      },
+      status: "OPEN",
+      neededByAt: daysLater(14),
+      neededByLabel: "Needed within 2 weeks",
+      createdAt: isoFromOffsetMinutes(120, nowMs),
+    },
+    {
+      id: "wanted-calculator",
+      title: "Scientific Calculator for A/L Student",
+      category: "books",
+      description:
+        "Need a working Casio fx-991 or similar scientific calculator for my younger sister's Combined Maths classes.",
+      town: "Kandy",
+      district: "Kandy",
+      radiusKm: 15,
+      requester: {
+        id: "member-nimali",
+        displayName: "Nimali S.",
+        role: "Local family member",
+        isVerified: true,
+      },
+      status: "OPEN",
+      neededByAt: daysLater(10),
+      neededByLabel: "Needed within 10 days",
+      createdAt: isoFromOffsetMinutes(300, nowMs),
+    },
+    {
+      id: "wanted-stroller",
+      title: "Foldable Baby Stroller",
+      category: "baby",
+      description:
+        "Looking for a clean, working stroller for our 8-month-old. Happy to pass it on again when she outgrows it.",
+      town: "Colombo",
+      district: "Colombo",
+      radiusKm: 10,
+      requester: {
+        id: "member-fathima",
+        displayName: "Fathima R.",
+        role: "Community member",
+        isVerified: false,
+      },
+      status: "OPEN",
+      neededByAt: null,
+      neededByLabel: "Flexible timing",
+      createdAt: isoFromOffsetMinutes(1440, nowMs),
+    },
+    {
+      id: "wanted-monitor",
+      title: "Spare External Monitor for Coding Classes",
+      category: "computers",
+      description:
+        "Setting up a small weekend computer study corner for O/L students in Peradeniya. Any HDMI or VGA display helps.",
+      town: "Peradeniya",
+      district: "Kandy",
+      radiusKm: 15,
+      requester: {
+        id: "member-harsha",
+        displayName: "Harsha G.",
+        role: "Volunteer tutor",
+        isVerified: true,
+      },
+      status: "OPEN",
+      neededByAt: daysLater(20),
+      neededByLabel: "Needed this month",
+      createdAt: isoFromOffsetMinutes(1680, nowMs),
+    },
+    {
+      id: "wanted-rice-cooker",
+      title: "Small Electric Rice Cooker for Boarding Room",
+      category: "kitchen",
+      description:
+        "First-year nursing student moving to Kurunegala next week. A small working cooker would save a lot of time.",
+      town: "Kurunegala",
+      district: "Kurunegala",
+      radiusKm: 20,
+      requester: {
+        id: "member-sewwandi",
+        displayName: "Sewwandi N.",
+        role: "Nursing student",
+        isVerified: false,
+      },
+      status: "OPEN",
+      neededByAt: daysLater(7),
+      neededByLabel: "Needed this week",
+      createdAt: isoFromOffsetMinutes(2880, nowMs),
+    },
+    {
+      id: "wanted-repair-bike",
+      title: "Repairable Adult Bicycle Frame",
+      category: "repairable",
+      description:
+        "Happy to fix flat tyres, rusted chains, or cables myself to commute between Galle town and work.",
+      town: "Galle",
+      district: "Galle",
+      radiusKm: 15,
+      requester: {
+        id: "member-nuwan",
+        displayName: "Nuwan B.",
+        role: "Community member",
+        isVerified: false,
+      },
+      status: "OPEN",
+      neededByAt: null,
+      neededByLabel: "Flexible timing",
+      createdAt: isoFromOffsetMinutes(3120, nowMs),
+    },
+  ];
+}
 
 export const INITIAL_SAVED_IDS: readonly string[] = [
   "urgent-table-fan",
@@ -542,38 +629,90 @@ export const INITIAL_SAVED_IDS: readonly string[] = [
   "item-dell-monitor",
 ];
 
-export const INITIAL_MESSAGES: readonly ActivityMessage[] = [
-  {
-    id: "msg-1",
-    counterpartName: "Tharindu M.",
-    itemTitle: '12" Electric Table Fan (3-Speed)',
-    town: "Kandy",
-    lastMessage: "Yes, it is still available! I can meet near Katugastota at 5:30 PM.",
-    timeLabel: "18m ago",
-    unread: true,
-    type: "request",
-  },
-  {
-    id: "msg-2",
-    counterpartName: "Nimali S.",
-    itemTitle: "Scientific Calculator for A/L Student",
-    town: "Kandy",
-    lastMessage: "Thank you so much for reaching out. Would Saturday morning work?",
-    timeLabel: "3h ago",
-    unread: false,
-    type: "offer",
-  },
-  {
-    id: "msg-3",
-    counterpartName: "Dilani W.",
-    itemTitle: "Wooden Study Table with Drawer",
-    town: "Peradeniya",
-    lastMessage: "Please bring a tuk-tuk or small van—I'll keep it near the gate.",
-    timeLabel: "1d ago",
-    unread: false,
-    type: "request",
-  },
-];
+export const INITIAL_RESERVATIONS: readonly Reservation[] = [];
+
+export function createInitialMessages(
+  nowMs: number = Date.now()
+): readonly ActivityMessage[] {
+  const defaultParticipants = [
+    GUEST_PARTICIPANT_ID,
+    ...DEMO_USERS.map((u) => u.id),
+  ];
+
+  return [
+    {
+      id: "msg-1",
+      listingId: "urgent-table-fan",
+      wantedRequestId: null,
+      counterpartName: "Tharindu M.",
+      itemTitle: '12" Electric Table Fan (3-Speed)',
+      town: "Kandy",
+      lastMessage:
+        "Yes, it is still available! I can meet near Katugastota at 5:30 PM.",
+      lastMessageAt: isoFromOffsetMinutes(18, nowMs),
+      participantIds: ["member-tharindu", ...defaultParticipants],
+      unreadByParticipantIds: [...defaultParticipants],
+      type: "request",
+    },
+    {
+      id: "msg-2",
+      listingId: null,
+      wantedRequestId: "wanted-calculator",
+      counterpartName: "Nimali S.",
+      itemTitle: "Scientific Calculator for A/L Student",
+      town: "Kandy",
+      lastMessage:
+        "Thank you so much for reaching out. Would Saturday morning work?",
+      lastMessageAt: isoFromOffsetMinutes(180, nowMs),
+      participantIds: ["member-nimali", ...defaultParticipants],
+      unreadByParticipantIds: [],
+      type: "offer",
+    },
+    {
+      id: "msg-3",
+      listingId: "urgent-study-table",
+      wantedRequestId: null,
+      counterpartName: "Dilani W.",
+      itemTitle: "Wooden Study Table with Drawer",
+      town: "Peradeniya",
+      lastMessage:
+        "Please bring a tuk-tuk or small van—I'll keep it near the gate.",
+      lastMessageAt: isoFromOffsetMinutes(1440, nowMs),
+      participantIds: ["member-dilani", ...defaultParticipants],
+      unreadByParticipantIds: [],
+      type: "request",
+    },
+  ];
+}
+
+export function createInitialChatThreads(
+  messages: readonly ActivityMessage[]
+): Readonly<Record<string, readonly ChatBubble[]>> {
+  return messages.reduce<Record<string, readonly ChatBubble[]>>((acc, msg) => {
+    acc[msg.id] = [
+      {
+        id: `${msg.id}-b1`,
+        conversationId: msg.id,
+        senderId: msg.participantIds[0] ?? "counterpart",
+        sender: "them",
+        text: msg.lastMessage,
+        createdAt: msg.lastMessageAt,
+        readByParticipantIds:
+          msg.unreadByParticipantIds.length === 0 ? [...msg.participantIds] : [],
+      },
+    ];
+    return acc;
+  }, {});
+}
+
+export const INITIAL_ITEMS: readonly MarketplaceItem[] = createInitialItems();
+export const INITIAL_WANTED_REQUESTS: readonly WantedRequest[] =
+  createInitialWantedRequests();
+export const INITIAL_MESSAGES: readonly ActivityMessage[] =
+  createInitialMessages();
+export const INITIAL_CHAT_THREADS: Readonly<
+  Record<string, readonly ChatBubble[]>
+> = createInitialChatThreads(INITIAL_MESSAGES);
 
 export const SAMPLE_ITEM_IMAGES: readonly {
   readonly label: string;
@@ -587,12 +726,6 @@ export const SAMPLE_ITEM_IMAGES: readonly {
   { label: "Textbooks", url: "/images/item_textbooks.jpg" },
   { label: "Office Chair", url: "/images/item_office_chair.jpg" },
   { label: "Bicycle", url: "/images/item_bicycle.jpg" },
-];
-
-export const DEMO_USERS: readonly DemoUser[] = [
-  { name: "Kavindi Silva", town: "Kandy", role: "Community member" },
-  { name: "Ashan Fernando", town: "Colombo", role: "Student & sharer" },
-  { name: "Meena Rajendran", town: "Jaffna", role: "Local neighbour" },
 ];
 
 export const SAFETY_GUIDELINES: readonly GuidelineItem[] = [

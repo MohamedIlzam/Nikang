@@ -2,9 +2,22 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
-import { useMarketplace } from "@/context/MarketplaceContext";
+import { useEffect, useState } from "react";
 import { ItemCard } from "@/components/ItemCard";
+import { ErrorBanner } from "@/components/shared/ErrorBanner";
+import { useMarketplaceData } from "@/context/MarketplaceDataContext";
+import { usePreferences } from "@/context/PreferencesContext";
+import { formatColomboDate, formatRelativeTime } from "@/lib/date";
+import {
+  CONDITION_LABELS,
+  LISTING_STATUS_LABELS,
+  canRequestListing,
+  canTransitionListingStatus,
+  getEffectiveListingStatus,
+  getListingBadgeInfo,
+} from "@/lib/domain/listingTransitions";
+import { validateItemRequestNote } from "@/lib/validation/schemas";
+import type { ListingStatus } from "@/types/marketplace";
 
 export interface ItemDetailPageProps {
   readonly params?: Promise<{ id: string }>;
@@ -12,16 +25,42 @@ export interface ItemDetailPageProps {
 
 export default function ItemDetailPage(_props: ItemDetailPageProps) {
   const params = useParams<{ id: string }>();
+  const { copy } = usePreferences();
   const {
     items,
+    isLoading,
     isSaved,
     toggleSave,
     requestItem,
     hasRequestedItem,
-  } = useMarketplace();
+    updateListingStatus,
+  } = useMarketplaceData();
+
   const [note, setNote] = useState<string>("");
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
 
   const item = items.find((entry) => entry.id === params.id);
+
+  useEffect(() => {
+    setActiveImageIndex(0);
+    setNoteError(null);
+    setSubmitError(null);
+  }, [params.id]);
+
+  if (isLoading) {
+    return (
+      <div className="max-w-6xl mx-auto px-4 md:px-6 py-10 animate-pulse">
+        <div className="h-5 w-36 rounded-full bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80 mb-6" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <div className="lg:col-span-7 aspect-[4/3] rounded-xl bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80" />
+          <div className="lg:col-span-5 h-80 rounded-xl bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80" />
+        </div>
+      </div>
+    );
+  }
 
   if (!item) {
     return (
@@ -50,26 +89,80 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
 
   const saved = isSaved(item.id);
   const requested = hasRequestedItem(item.id);
+  const effectiveStatus = getEffectiveListingStatus(item);
+  const badge = getListingBadgeInfo(item);
+  const canRequest = canRequestListing(item);
+  const sortedImages = [...item.images].sort(
+    (a, b) => a.sortOrder - b.sortOrder
+  );
+  const activeImage =
+    sortedImages[activeImageIndex] ??
+    sortedImages[0] ?? {
+      id: "fallback",
+      url: "/images/item_table_fan.jpg",
+      alt: item.title,
+      sortOrder: 0,
+    };
+
   const related = items
     .filter((entry) => entry.id !== item.id && entry.category === item.category)
     .slice(0, 3);
 
-  function handleRequestSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleRequestSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!item) return;
-    requestItem(item.id, note);
-    setNote("");
+    if (!item || isSubmitting || !canRequest) return;
+
+    const validationError = validateItemRequestNote(note);
+    if (validationError) {
+      setNoteError(validationError);
+      return;
+    }
+
+    setNoteError(null);
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      await requestItem(item.id, note);
+      setNote("");
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Could not send request. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleOwnerStatusChange(nextStatus: ListingStatus) {
+    if (!item || isSubmitting) return;
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      await updateListingStatus(item.id, nextStatus);
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Could not update status."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   const badgeClasses =
-    item.status === "urgent"
+    badge.tone === "urgent"
       ? "bg-urgent-container dark:bg-dark-secondary-container text-on-urgent-container dark:text-dark-on-secondary-container"
-      : item.status === "repairable"
+      : badge.tone === "repairable" || badge.tone === "muted"
         ? "bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface"
         : "bg-success-container dark:bg-dark-primary-container text-on-success-container dark:text-dark-on-primary-container";
 
+  const ownerStatusOptions: readonly ListingStatus[] = (
+    ["AVAILABLE", "RESERVED", "COLLECTED"] as const
+  ).filter((status) => canTransitionListingStatus(item.status, status));
+
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-10">
+    <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-10 pb-24 md:pb-12">
       <Link
         href="/"
         className="inline-flex items-center gap-1.5 font-body text-label-lg text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary mb-6"
@@ -81,25 +174,48 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Image & Safe Handover */}
-        <div className="lg:col-span-7 flex flex-col gap-5">
+        {/* Image Gallery & Safe Handover */}
+        <div className="lg:col-span-7 flex flex-col gap-4">
           <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant">
             <img
-              src={item.imageUrl}
-              alt={item.title}
+              src={activeImage.url}
+              alt={activeImage.alt || item.title}
               className="w-full h-full object-cover"
             />
             <span
               className={`absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-body text-label-md shadow-sm ${badgeClasses}`}
             >
-              {item.status === "urgent" && (
-                <span className="material-symbols-outlined text-[15px]">
-                  timer
-                </span>
-              )}
-              <span>{item.badgeLabel}</span>
+              <span className="material-symbols-outlined text-[15px]">
+                {badge.icon}
+              </span>
+              <span>{badge.label}</span>
             </span>
           </div>
+
+          {sortedImages.length > 1 && (
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+              {sortedImages.map((img, idx) => (
+                <button
+                  key={img.id}
+                  type="button"
+                  onClick={() => setActiveImageIndex(idx)}
+                  aria-label={`View photo ${idx + 1}`}
+                  aria-pressed={idx === activeImageIndex}
+                  className={`h-16 w-20 rounded-lg overflow-hidden shrink-0 border-2 transition-opacity ${
+                    idx === activeImageIndex
+                      ? "border-light-primary dark:border-dark-primary opacity-100"
+                      : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={img.url}
+                    alt={img.alt || `${item.title} ${idx + 1}`}
+                    className="w-full h-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant p-5 flex items-start gap-3">
             <span className="material-symbols-outlined text-[22px] text-light-primary dark:text-dark-primary shrink-0 mt-0.5">
@@ -110,8 +226,11 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                 Public handover guideline
               </h2>
               <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-                Suggested meeting point: <strong>{item.handoverSpot}</strong>.
-                Meet in daylight where possible, and remember all items on
+                Public area: <strong>{item.location.town}</strong>
+                {item.location.district !== item.location.town
+                  ? `, ${item.location.district}`
+                  : ""}
+                . Meet in daylight where possible, and remember all items on
                 Nikang are strictly free—never send advance fees or courier
                 deposits.
               </p>
@@ -131,7 +250,7 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="font-body text-label-md text-light-primary dark:text-dark-primary uppercase tracking-wide">
-                  100% Free · {item.condition}
+                  100% Free · {CONDITION_LABELS[item.condition]}
                 </p>
                 <h1 className="font-headline text-headline-md md:text-headline-lg text-light-on-surface dark:text-dark-on-surface mt-1">
                   {item.title}
@@ -140,8 +259,8 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
 
               <button
                 type="button"
-                onClick={() => toggleSave(item.id)}
-                aria-label={saved ? "Remove from saved items" : "Save item"}
+                onClick={() => void toggleSave(item.id)}
+                aria-label={saved ? copy.removeSaved : copy.saveItem}
                 aria-pressed={saved}
                 className={`h-10 w-10 rounded-full flex items-center justify-center border shrink-0 transition-colors duration-state-change ${
                   saved
@@ -165,34 +284,95 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                   location_on
                 </span>
                 <span>
-                  {item.town} ·{" "}
-                  <span className="font-mono text-mono-md tabular-nums">
-                    {item.distanceKm.toFixed(1)} km
-                  </span>
+                  {item.location.town}
+                  {item.location.distanceKm !== null && (
+                    <>
+                      {" · "}
+                      <span className="font-mono text-mono-md tabular-nums">
+                        {item.location.distanceKm.toFixed(1)} km
+                      </span>
+                    </>
+                  )}
                 </span>
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="material-symbols-outlined text-[18px]">
                   schedule
                 </span>
-                <span>{item.postedLabel}</span>
+                <span>Posted {formatRelativeTime(item.createdAt)}</span>
               </span>
+              {item.deadlineAt && (
+                <span className="inline-flex items-center gap-1.5 text-urgent dark:text-dark-secondary">
+                  <span className="material-symbols-outlined text-[18px]">
+                    timer
+                  </span>
+                  <span>
+                    Due {formatColomboDate(item.deadlineAt, true)} (IST)
+                  </span>
+                </span>
+              )}
             </div>
 
             <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface leading-relaxed">
               {item.description}
             </p>
 
-            <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-1">
-              <span className="font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                Pickup notes from {item.giverName} ({item.giverRole})
+            {/* Private handover block (server-gated to owner/accepted requester in production) */}
+            <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 flex flex-col gap-1.5">
+              <span className="inline-flex items-center gap-1.5 font-body text-label-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span className="material-symbols-outlined text-[15px]">
+                  lock
+                </span>
+                <span>
+                  Handover notes from {item.giver.displayName} (
+                  {item.giver.role})
+                </span>
               </span>
-              <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                {item.pickupNotes}
-              </p>
+              {requested || item.isMine ? (
+                <>
+                  <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
+                    {item.privateHandover.pickupNotes}
+                  </p>
+                  <p className="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    Suggested landmark:{" "}
+                    <strong>{item.privateHandover.handoverSpot}</strong>
+                  </p>
+                </>
+              ) : (
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  Exact handover spot and pickup window are revealed once you
+                  send a request and coordinate with {item.giver.displayName}.
+                </p>
+              )}
             </div>
 
-            {requested ? (
+            {submitError && <ErrorBanner message={submitError} />}
+
+            {item.isMine ? (
+              <div className="rounded-lg border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-2.5">
+                <p className="font-body text-label-md text-light-on-surface dark:text-dark-on-surface">
+                  Your listing status:{" "}
+                  <strong>{LISTING_STATUS_LABELS[effectiveStatus]}</strong>
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ownerStatusOptions.map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      disabled={isSubmitting || item.status === status}
+                      onClick={() => void handleOwnerStatusChange(status)}
+                      className={`h-9 px-4 rounded-full font-body text-label-md transition-colors ${
+                        item.status === status
+                          ? "bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary"
+                          : "border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                      }`}
+                    >
+                      {LISTING_STATUS_LABELS[status]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : requested ? (
               <div className="rounded-lg bg-success-container dark:bg-dark-primary-container p-4 text-on-success-container dark:text-dark-on-primary-container">
                 <div className="flex items-center gap-2 font-title text-title-md mb-1">
                   <span className="material-symbols-outlined text-[20px]">
@@ -201,11 +381,10 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                   <span>Request sent</span>
                 </div>
                 <p className="font-body text-body-md mb-3">
-                  Your message to {item.giverName} is saved in My Activity
-                  (frontend-first demo).
+                  Your message to {item.giver.displayName} is saved in Messages.
                 </p>
                 <Link
-                  href="/activity?tab=messages"
+                  href="/messages"
                   className="inline-flex items-center gap-1.5 font-body text-label-lg underline"
                 >
                   <span>View in Messages</span>
@@ -214,9 +393,25 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                   </span>
                 </Link>
               </div>
+            ) : !canRequest ? (
+              <div className="rounded-lg bg-light-surface-container-high/80 dark:bg-dark-surface-container-high p-4 text-light-on-surface dark:text-dark-on-surface">
+                <div className="flex items-center gap-2 font-title text-title-md mb-1">
+                  <span className="material-symbols-outlined text-[20px]">
+                    {badge.icon}
+                  </span>
+                  <span>
+                    This item is {LISTING_STATUS_LABELS[effectiveStatus].toLowerCase()}
+                  </span>
+                </div>
+                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  New requests are paused for this listing. Browse similar free
+                  items below.
+                </p>
+              </div>
             ) : (
               <form
                 onSubmit={handleRequestSubmit}
+                noValidate
                 className="flex flex-col gap-3 pt-1"
               >
                 <label
@@ -229,15 +424,28 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                   id="request-note"
                   rows={3}
                   value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  onChange={(e) => {
+                    setNote(e.target.value);
+                    if (noteError) setNoteError(null);
+                  }}
+                  aria-invalid={Boolean(noteError)}
                   placeholder="Hi! I live nearby and can collect this after 5:00 PM today."
                   className="w-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:border-light-primary dark:focus:border-dark-primary focus:ring-light-primary/30"
                 />
+                {noteError && (
+                  <p
+                    role="alert"
+                    className="font-body text-[12px] text-urgent dark:text-dark-secondary"
+                  >
+                    {noteError}
+                  </p>
+                )}
                 <button
                   type="submit"
-                  className="h-11 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg hover:bg-light-primary-container dark:hover:bg-dark-primary-container dark:hover:text-dark-on-primary-container transition-colors duration-state-change"
+                  disabled={isSubmitting}
+                  className="h-11 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg hover:bg-light-primary-container dark:hover:bg-dark-primary-container dark:hover:text-dark-on-primary-container transition-colors duration-state-change disabled:opacity-60"
                 >
-                  Request This Free Item
+                  {isSubmitting ? "Sending request..." : "Request This Free Item"}
                 </button>
               </form>
             )}

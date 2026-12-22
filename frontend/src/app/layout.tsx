@@ -31,9 +31,13 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
+  applicationName: "Nikang",
   title: "Nikang — Free Community Sharing Marketplace · Sri Lanka",
   description:
     "Share what you don't need and find free items offered by neighbours, students, and families across Sri Lanka. 100% free, zero-cost community sharing.",
+  appleWebApp: {
+    title: "Nikang",
+  },
 };
 
 export interface RootLayoutProps {

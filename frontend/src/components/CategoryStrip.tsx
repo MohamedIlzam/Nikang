@@ -1,7 +1,8 @@
 "use client";
 
 import { CATEGORIES } from "@/data/mockData";
-import { useMarketplace } from "@/context/MarketplaceContext";
+import { usePreferences } from "@/context/PreferencesContext";
+import { getCategoryLabel } from "@/i18n/translations";
 import type { CategoryId } from "@/types/marketplace";
 
 export interface CategoryStripProps {
@@ -13,7 +14,7 @@ export function CategoryStrip({
   selectedCategory,
   onSelectCategory,
 }: CategoryStripProps) {
-  const { copy } = useMarketplace();
+  const { copy, language } = usePreferences();
 
   return (
     <section
@@ -25,7 +26,7 @@ export function CategoryStrip({
           {copy.exploreCategories}
         </h2>
         <span className="font-body text-label-md text-light-primary dark:text-dark-primary">
-          {CATEGORIES.length} categories · All free
+          {CATEGORIES.length - 1} categories · All free
         </span>
       </div>
 
@@ -50,7 +51,7 @@ export function CategoryStrip({
               >
                 {category.icon}
               </span>
-              <span>{category.label}</span>
+              <span>{getCategoryLabel(category.id, language)}</span>
             </button>
           );
         })}

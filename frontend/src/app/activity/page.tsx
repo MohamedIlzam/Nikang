@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useMarketplace } from "@/context/MarketplaceContext";
 import { ItemCard } from "@/components/ItemCard";
+import { ErrorBanner } from "@/components/shared/ErrorBanner";
+import { useAuth } from "@/context/AuthContext";
+import { useMarketplaceData } from "@/context/MarketplaceDataContext";
+import { formatRelativeTime } from "@/lib/date";
 import type { ActivityTab } from "@/types/marketplace";
 
 export interface ActivityPageProps {
@@ -18,22 +21,17 @@ function ActivityContent() {
     savedIds,
     requestedItems,
     offers,
-    messages,
-    currentUser,
-    openSignIn,
-    signOutDemo,
-  } = useMarketplace();
+    unreadMessageCount,
+    error,
+    reloadData,
+  } = useMarketplaceData();
+  const { currentUser, openSignIn, signOutDemo } = useAuth();
 
   const [activeTab, setActiveTab] = useState<ActivityTab>("saved");
 
   useEffect(() => {
     const param = searchParams.get("tab");
-    if (
-      param === "saved" ||
-      param === "requests" ||
-      param === "giveaways" ||
-      param === "messages"
-    ) {
+    if (param === "saved" || param === "requests" || param === "giveaways") {
       setActiveTab(param);
     }
   }, [searchParams]);
@@ -65,16 +63,10 @@ function ActivityContent() {
       icon: "volunteer_activism",
       count: myGiveaways.length,
     },
-    {
-      id: "messages",
-      label: "Messages",
-      icon: "chat_bubble_outline",
-      count: messages.length,
-    },
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-10">
+    <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-10 pb-24 md:pb-12">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="font-display text-headline-lg md:text-display-lg text-light-on-surface dark:text-dark-on-surface">
@@ -83,28 +75,56 @@ function ActivityContent() {
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
             {currentUser
               ? `Signed in as ${currentUser.name} · ${currentUser.town}`
-              : "Previewing your saved items, handover requests, offers, and messages."}
+              : "Your saved items, handover requests, offers, and giveaways."}
           </p>
         </div>
 
-        {currentUser ? (
-          <button
-            type="button"
-            onClick={signOutDemo}
-            className="h-10 px-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-body text-label-lg text-light-on-surface dark:text-dark-on-surface self-start sm:self-auto"
+        <div className="flex items-center gap-2.5 self-start sm:self-auto flex-wrap">
+          <Link
+            href="/messages"
+            className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors"
           >
-            Sign out
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={openSignIn}
-            className="h-10 px-5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg self-start sm:self-auto"
-          >
-            Switch demo profile
-          </button>
-        )}
+            <span
+              className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary"
+              aria-hidden="true"
+            >
+              forum
+            </span>
+            <span>Messages</span>
+            {unreadMessageCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-mono text-[10px] font-medium tabular-nums">
+                {unreadMessageCount}
+              </span>
+            )}
+          </Link>
+
+          {currentUser ? (
+            <button
+              type="button"
+              onClick={() => void signOutDemo()}
+              className="h-10 px-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-body text-label-lg text-light-on-surface dark:text-dark-on-surface"
+            >
+              Sign out
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={openSignIn}
+              className="h-10 px-5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg"
+            >
+              Switch demo profile
+            </button>
+          )}
+        </div>
       </div>
+
+      {error && (
+        <ErrorBanner
+          message={error}
+          onRetry={() => void reloadData()}
+          className="mb-6"
+        />
+      )}
 
       {/* Tabs */}
       <div
@@ -179,11 +199,11 @@ function ActivityContent() {
                   const target = items.find((i) => i.id === req.itemId);
                   return (
                     <div
-                      key={req.itemId}
+                      key={req.id}
                       className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-1.5"
                     >
                       <span className="font-body text-label-md text-success dark:text-dark-primary">
-                        Request sent · {req.createdAtLabel}
+                        {req.status} · {formatRelativeTime(req.createdAt)}
                       </span>
                       <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
                         {target?.title ?? "Free item"}
@@ -228,7 +248,7 @@ function ActivityContent() {
                     className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-1"
                   >
                     <span className="font-body text-label-md text-light-secondary dark:text-dark-secondary">
-                      Offer sent · {offer.createdAtLabel}
+                      {offer.status} · {formatRelativeTime(offer.createdAt)}
                     </span>
                     <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
                       {offer.requestTitle}
@@ -264,45 +284,6 @@ function ActivityContent() {
               ))}
             </div>
           )}
-        </section>
-      )}
-
-      {activeTab === "messages" && (
-        <section className="flex flex-col gap-3">
-          {messages.map((msg) => (
-            <article
-              key={msg.id}
-              className="rounded-xl bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 md:p-5 flex items-start gap-3.5"
-            >
-              <span className="h-10 w-10 rounded-full bg-light-surface-variant dark:bg-dark-surface-variant text-light-primary dark:text-dark-primary flex items-center justify-center font-title text-title-md shrink-0">
-                {msg.counterpartName.charAt(0)}
-              </span>
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                      {msg.counterpartName}
-                    </h3>
-                    {msg.unread && (
-                      <span className="px-2 py-0.5 rounded-full bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-body text-[11px] font-semibold">
-                        New
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[12px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {msg.timeLabel}
-                  </span>
-                </div>
-                <p className="font-body text-label-md text-light-primary dark:text-dark-primary mt-0.5">
-                  {msg.type === "offer" ? "Offer · " : "Pickup · "}
-                  {msg.itemTitle} ({msg.town})
-                </p>
-                <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mt-1">
-                  {msg.lastMessage}
-                </p>
-              </div>
-            </article>
-          ))}
         </section>
       )}
     </div>

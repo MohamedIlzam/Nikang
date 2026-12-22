@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { BRAND, LANGUAGE_OPTIONS } from "@/data/mockData";
-import { useMarketplace } from "@/context/MarketplaceContext";
+import { usePreferences } from "@/context/PreferencesContext";
 
 export interface FooterProps {
   readonly className?: string;
 }
 
 export function Footer({ className = "" }: FooterProps) {
-  const { copy, language, setLanguage } = useMarketplace();
+  const { copy, language, setLanguage } = usePreferences();
 
   return (
     <footer

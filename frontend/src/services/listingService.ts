@@ -1,0 +1,142 @@
+import { getRuntimeConfig } from "@/config/env";
+import { TOWN_DISTRICTS } from "@/data/mockData";
+import { ApiError, apiRequest } from "@/lib/api/httpClient";
+import {
+  CONDITION_LABELS,
+  transitionListingStatus,
+} from "@/lib/domain/listingTransitions";
+import {
+  assertMockHealthy,
+  loadMockStore,
+  updateMockStore,
+} from "@/mocks/mockStore";
+import type {
+  CreateListingInput,
+  ListingStatus,
+  MarketplaceItem,
+  UserProfile,
+} from "@/types/marketplace";
+
+export const listingService = {
+  async list(): Promise<readonly MarketplaceItem[]> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<readonly MarketplaceItem[]>("/listings");
+    }
+    assertMockHealthy();
+    return loadMockStore().items;
+  },
+
+  async getById(id: string): Promise<MarketplaceItem | null> {
+    if (getRuntimeConfig().dataMode === "api") {
+      try {
+        return await apiRequest<MarketplaceItem>(
+          `/listings/${encodeURIComponent(id)}`
+        );
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    }
+    assertMockHealthy();
+    return loadMockStore().items.find((item) => item.id === id) ?? null;
+  },
+
+  async create(
+    input: CreateListingInput,
+    actor: UserProfile | null
+  ): Promise<MarketplaceItem> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<MarketplaceItem>("/listings", {
+        method: "POST",
+        body: input,
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const id = `user-item-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const conditionText = CONDITION_LABELS[input.condition];
+
+    const newItem: MarketplaceItem = {
+      id,
+      title: input.title.trim(),
+      summary: `${conditionText} · Posted just now`,
+      description: input.description.trim(),
+      category: input.category,
+      condition: input.condition,
+      status: "AVAILABLE",
+      isUrgent: input.isUrgent,
+      deadlineAt: input.isUrgent ? input.deadlineAt : null,
+      images: input.images.map((img, idx) => ({
+        id: `${id}-img-${idx}`,
+        url: img.url,
+        alt: img.alt?.trim() || input.title.trim(),
+        sortOrder: idx,
+      })),
+      location: {
+        town: input.town,
+        district: TOWN_DISTRICTS[input.town] ?? input.town,
+        distanceKm: null,
+      },
+      privateHandover: {
+        pickupNotes:
+          input.pickupNotes.trim() ||
+          "Message to confirm a convenient daytime pickup window.",
+        handoverSpot:
+          input.handoverSpot.trim() || `${input.town} public landmark`,
+      },
+      giver: {
+        id: actor?.id ?? "guest-local",
+        displayName: actor?.name ?? "You (Demo)",
+        role: actor?.role ?? "Community member",
+        isVerified: false,
+      },
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      isMine: true,
+    };
+
+    updateMockStore((store) => ({
+      ...store,
+      items: [newItem, ...store.items],
+    }));
+
+    return newItem;
+  },
+
+  async updateStatus(
+    listingId: string,
+    nextStatus: ListingStatus
+  ): Promise<MarketplaceItem> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<MarketplaceItem>(
+        `/listings/${encodeURIComponent(listingId)}/status`,
+        {
+          method: "PATCH",
+          body: { status: nextStatus },
+        }
+      );
+    }
+
+    let updated: MarketplaceItem | null = null;
+    updateMockStore((store) => {
+      const nextItems = store.items.map((item) => {
+        if (item.id !== listingId) return item;
+        const validatedStatus = transitionListingStatus(item.status, nextStatus);
+        updated = {
+          ...item,
+          status: validatedStatus,
+          updatedAt: new Date().toISOString(),
+        };
+        return updated;
+      });
+      return { ...store, items: nextItems };
+    });
+
+    if (!updated) {
+      throw new ApiError("Listing not found.", 404, "NOT_FOUND");
+    }
+    return updated;
+  },
+};

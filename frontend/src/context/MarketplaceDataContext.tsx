@@ -1,0 +1,390 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useAuth } from "@/context/AuthContext";
+import { GUEST_PARTICIPANT_ID } from "@/data/mockData";
+import { bookmarkService } from "@/services/bookmarkService";
+import { listingService } from "@/services/listingService";
+import {
+  isConversationUnreadFor,
+  messagingService,
+} from "@/services/messagingService";
+import { requestService } from "@/services/requestService";
+import { wantedService } from "@/services/wantedService";
+import type {
+  ActivityMessage,
+  ChatBubble,
+  CreateListingInput,
+  CreateOfferInput,
+  CreateWantedInput,
+  ItemRequestSubmission,
+  ListingStatus,
+  MarketplaceItem,
+  OfferSubmission,
+  WantedRequest,
+} from "@/types/marketplace";
+
+export interface MarketplaceDataContextValue {
+  readonly items: readonly MarketplaceItem[];
+  readonly wantedRequests: readonly WantedRequest[];
+  readonly savedIds: readonly string[];
+  readonly requestedItems: readonly ItemRequestSubmission[];
+  readonly offers: readonly OfferSubmission[];
+  readonly messages: readonly ActivityMessage[];
+  readonly chatThreads: Readonly<Record<string, readonly ChatBubble[]>>;
+  readonly isLoading: boolean;
+  readonly error: string | null;
+  readonly unreadMessageCount: number;
+  readonly reloadData: () => Promise<void>;
+  readonly toggleSave: (itemId: string) => Promise<void>;
+  readonly isSaved: (itemId: string) => boolean;
+  readonly addItem: (input: CreateListingInput) => Promise<MarketplaceItem>;
+  readonly updateListingStatus: (
+    listingId: string,
+    status: ListingStatus
+  ) => Promise<MarketplaceItem>;
+  readonly addWantedRequest: (
+    input: CreateWantedInput
+  ) => Promise<WantedRequest>;
+  readonly requestItem: (itemId: string, note: string) => Promise<void>;
+  readonly hasRequestedItem: (itemId: string) => boolean;
+  readonly submitOffer: (
+    request: WantedRequest,
+    input: CreateOfferInput
+  ) => Promise<void>;
+  readonly markMessageRead: (messageId: string) => Promise<void>;
+  readonly replyToMessage: (messageId: string, text: string) => Promise<void>;
+  readonly isMessageUnread: (message: ActivityMessage) => boolean;
+}
+
+const MarketplaceDataContext =
+  createContext<MarketplaceDataContextValue | null>(null);
+
+export interface MarketplaceDataProviderProps {
+  readonly children: ReactNode;
+}
+
+export function MarketplaceDataProvider({
+  children,
+}: MarketplaceDataProviderProps) {
+  const { currentUser } = useAuth();
+  const actorId = currentUser?.id ?? GUEST_PARTICIPANT_ID;
+
+  const [items, setItems] = useState<readonly MarketplaceItem[]>([]);
+  const [wantedRequests, setWantedRequests] = useState<readonly WantedRequest[]>(
+    []
+  );
+  const [savedIds, setSavedIds] = useState<readonly string[]>([]);
+  const [requestedItems, setRequestedItems] = useState<
+    readonly ItemRequestSubmission[]
+  >([]);
+  const [offers, setOffers] = useState<readonly OfferSubmission[]>([]);
+  const [messages, setMessages] = useState<readonly ActivityMessage[]>([]);
+  const [chatThreads, setChatThreads] = useState<
+    Readonly<Record<string, readonly ChatBubble[]>>
+  >({});
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [
+        loadedItems,
+        loadedWanted,
+        loadedSaved,
+        loadedRequests,
+        loadedOffers,
+        loadedConversations,
+      ] = await Promise.all([
+        listingService.list(),
+        wantedService.list(),
+        bookmarkService.list(),
+        requestService.listRequests(),
+        requestService.listOffers(),
+        messagingService.listConversations(),
+      ]);
+
+      setItems(loadedItems);
+      setWantedRequests(loadedWanted);
+      setSavedIds(loadedSaved);
+      setRequestedItems(loadedRequests);
+      setOffers(loadedOffers);
+      setMessages(loadedConversations.messages);
+      setChatThreads(loadedConversations.chatThreads);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to load marketplace data. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const toggleSave = useCallback(async (itemId: string) => {
+    setError(null);
+    try {
+      const nextSaved = await bookmarkService.toggle(itemId);
+      setSavedIds(nextSaved);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not update saved items."
+      );
+      throw err;
+    }
+  }, []);
+
+  const isSaved = useCallback(
+    (itemId: string) => savedIds.includes(itemId),
+    [savedIds]
+  );
+
+  const addItem = useCallback(
+    async (input: CreateListingInput): Promise<MarketplaceItem> => {
+      setError(null);
+      const created = await listingService.create(input, currentUser);
+      setItems((prev) => [created, ...prev]);
+      return created;
+    },
+    [currentUser]
+  );
+
+  const updateListingStatus = useCallback(
+    async (
+      listingId: string,
+      status: ListingStatus
+    ): Promise<MarketplaceItem> => {
+      setError(null);
+      const updated = await listingService.updateStatus(listingId, status);
+      setItems((prev) =>
+        prev.map((item) => (item.id === listingId ? updated : item))
+      );
+      return updated;
+    },
+    []
+  );
+
+  const addWantedRequest = useCallback(
+    async (input: CreateWantedInput): Promise<WantedRequest> => {
+      setError(null);
+      const created = await wantedService.create(input, currentUser);
+      setWantedRequests((prev) => [created, ...prev]);
+      return created;
+    },
+    [currentUser]
+  );
+
+  const requestItem = useCallback(
+    async (itemId: string, note: string) => {
+      setError(null);
+      const result = await requestService.submitItemRequest(
+        itemId,
+        note,
+        currentUser
+      );
+      setRequestedItems((prev) => {
+        if (prev.some((entry) => entry.id === result.submission.id)) {
+          return prev;
+        }
+        return [result.submission, ...prev];
+      });
+      if (result.message && result.bubble) {
+        const msg = result.message;
+        const bubble = result.bubble;
+        setMessages((prev) => [msg, ...prev]);
+        setChatThreads((prev) => ({
+          ...prev,
+          [msg.id]: [bubble],
+        }));
+      }
+    },
+    [currentUser]
+  );
+
+  const hasRequestedItem = useCallback(
+    (itemId: string) =>
+      requestedItems.some(
+        (entry) => entry.itemId === itemId && entry.status !== "CANCELLED"
+      ),
+    [requestedItems]
+  );
+
+  const submitOffer = useCallback(
+    async (request: WantedRequest, input: CreateOfferInput) => {
+      setError(null);
+      const result = await requestService.submitOffer(
+        request,
+        input,
+        currentUser
+      );
+      setOffers((prev) => [result.offer, ...prev]);
+      setMessages((prev) => [result.message, ...prev]);
+      setChatThreads((prev) => ({
+        ...prev,
+        [result.message.id]: [result.bubble],
+      }));
+    },
+    [currentUser]
+  );
+
+  const markMessageRead = useCallback(
+    async (messageId: string) => {
+      try {
+        await messagingService.markRead(messageId, currentUser);
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === messageId && msg.unreadByParticipantIds.includes(actorId)
+              ? {
+                  ...msg,
+                  unreadByParticipantIds: msg.unreadByParticipantIds.filter(
+                    (id) => id !== actorId
+                  ),
+                }
+              : msg
+          )
+        );
+        setChatThreads((prev) => ({
+          ...prev,
+          [messageId]: (prev[messageId] ?? []).map((bubble) =>
+            bubble.readByParticipantIds.includes(actorId)
+              ? bubble
+              : {
+                  ...bubble,
+                  readByParticipantIds: [
+                    ...bubble.readByParticipantIds,
+                    actorId,
+                  ],
+                }
+          ),
+        }));
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Could not mark message as read."
+        );
+      }
+    },
+    [currentUser, actorId]
+  );
+
+  const replyToMessage = useCallback(
+    async (messageId: string, text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) return;
+      const bubble = await messagingService.sendReply(
+        messageId,
+        trimmed,
+        currentUser
+      );
+      setChatThreads((prev) => ({
+        ...prev,
+        [messageId]: [...(prev[messageId] ?? []), bubble],
+      }));
+      setMessages((prev) =>
+        prev.map((msg) => {
+          if (msg.id !== messageId) return msg;
+          return {
+            ...msg,
+            lastMessage: trimmed,
+            lastMessageAt: bubble.createdAt,
+            unreadByParticipantIds: msg.participantIds.filter(
+              (id) => id !== actorId
+            ),
+          };
+        })
+      );
+    },
+    [currentUser, actorId]
+  );
+
+  const isMessageUnread = useCallback(
+    (message: ActivityMessage) => isConversationUnreadFor(message, actorId),
+    [actorId]
+  );
+
+  const unreadMessageCount = useMemo(
+    () => messages.filter((msg) => isConversationUnreadFor(msg, actorId)).length,
+    [messages, actorId]
+  );
+
+  const value = useMemo<MarketplaceDataContextValue>(
+    () => ({
+      items,
+      wantedRequests,
+      savedIds,
+      requestedItems,
+      offers,
+      messages,
+      chatThreads,
+      isLoading,
+      error,
+      unreadMessageCount,
+      reloadData: loadAll,
+      toggleSave,
+      isSaved,
+      addItem,
+      updateListingStatus,
+      addWantedRequest,
+      requestItem,
+      hasRequestedItem,
+      submitOffer,
+      markMessageRead,
+      replyToMessage,
+      isMessageUnread,
+    }),
+    [
+      items,
+      wantedRequests,
+      savedIds,
+      requestedItems,
+      offers,
+      messages,
+      chatThreads,
+      isLoading,
+      error,
+      unreadMessageCount,
+      loadAll,
+      toggleSave,
+      isSaved,
+      addItem,
+      updateListingStatus,
+      addWantedRequest,
+      requestItem,
+      hasRequestedItem,
+      submitOffer,
+      markMessageRead,
+      replyToMessage,
+      isMessageUnread,
+    ]
+  );
+
+  return (
+    <MarketplaceDataContext.Provider value={value}>
+      {children}
+    </MarketplaceDataContext.Provider>
+  );
+}
+
+export function useMarketplaceData(): MarketplaceDataContextValue {
+  const ctx = useContext(MarketplaceDataContext);
+  if (!ctx) {
+    throw new Error(
+      "useMarketplaceData must be used within MarketplaceDataProvider"
+    );
+  }
+  return ctx;
+}
