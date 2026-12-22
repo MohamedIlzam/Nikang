@@ -1,14 +1,77 @@
-# dependencies
+# Dependencies
 node_modules/
+frontend/node_modules/
+backend/target/
 
-# next.js
+# Next.js / Frontend build outputs
 .next/
+frontend/.next/
 out/
+frontend/out/
+dist/
+build/
 
-# misc
-.DS_Store
+# TypeScript / caches
 *.tsbuildinfo
 next-env.d.ts
+frontend/next-env.d.ts
+.cache/
 
-# local env files
-.env*.local
+# Environment files (keep placeholder examples committed)
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+!backend/.env.example
+
+# Private keys, certificates, keystores, and secrets
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+secrets/
+
+# Database backups and local development databases
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+docker-data/
+
+# Local uploaded user content
+uploads/
+public/uploads/
+frontend/public/uploads/
+
+# Logs and temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+temp/
+
+# Test coverage and browser automation outputs
+coverage/
+frontend/coverage/
+playwright-report/
+test-results/
+tests/test-results/
+tests/playwright-report/
+
+# IDE and OS personal files
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo

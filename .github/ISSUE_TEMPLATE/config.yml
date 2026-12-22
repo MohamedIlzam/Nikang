@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Policy
+    url: https://github.com/MohamedIlzam/Nikang/blob/main/SECURITY.md
+    about: How to responsibly report security issues (do not open public bug reports).
+  - name: Contributor Issue Backlog
+    url: https://github.com/MohamedIlzam/Nikang/blob/main/docs/contributing/issue-backlog.md
+    about: Browse planned good first issues, localization tasks, and maintainer-owned areas.
