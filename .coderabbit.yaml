@@ -1,0 +1,73 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+
+  path_filters:
+    - "!**/*.png"
+    - "!**/*.jpg"
+    - "!**/*.jpeg"
+    - "!**/*.webp"
+    - "!**/*.gif"
+    - "!**/*.ico"
+    - "!**/*.woff"
+    - "!**/*.woff2"
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+    - "!**/out/**"
+    - "!**/coverage/**"
+    - "!**/target/**"
+    - "!frontend/package-lock.json"
+    - "!.stitch/**"
+
+  path_instructions:
+    - path: "frontend/src/**/*.{ts,tsx}"
+      instructions: |
+        - Enforce strict TypeScript (flag `any`, unsafe assertions, and unvalidated external data).
+        - Review React and Next.js App Router boundaries (`"use client"` only where needed, hydration safety, cleanup of effects/listeners, avoiding unnecessary re-renders and stale closures).
+        - Check accessibility (semantic HTML, keyboard navigation, focus management, ARIA labels, contrast, reduced-motion respect, mobile touch targets >= 44px).
+        - Check responsiveness across mobile (320px–390px) and desktop viewports, preserving light and dark mode tokens (avoid hardcoded hex colors).
+        - Prioritize SOLID, clean code, clear cohesion, and real bugs over cosmetic formatting or unnecessary abstractions.
+        - Never allow demo authentication bypasses in production (`isDemoAuthAllowed()` must return false when `appEnv === "production"`).
+
+    - path: "frontend/src/i18n/**"
+      instructions: |
+        - Verify identical translation keys across English (`en`), Sinhala (`si`), and Tamil (`ta`).
+        - Ensure translated labels are never used as domain/database identifiers.
+        - Flag overly long strings that might overflow mobile navigation or compact cards.
+
+    - path: "frontend/src/__tests__/**"
+      instructions: |
+        - Focus on deterministic behavior tests covering edge cases, validation boundaries, state transitions, and persistence failures.
+        - Avoid brittle implementation-detail assertions.
+
+    - path: "backend/**"
+      instructions: |
+        - Enforce Java 21, Spring Boot, and Spring Modulith module boundaries (no cross-module direct repository access).
+        - Review Spring Security authorization checks (ownership, participant scoping, private handover field protection, read-only server-controlled verification flags).
+        - Check PostgreSQL/PostGIS query safety (parameterized queries, spatial indexing) and Flyway migration safety (backward compatibility, idempotent intent, never modify already-released migrations).
+        - Verify database transaction boundaries and concurrency safety for reservation state transitions (single-active reservation per listing).
+        - Check REST API contracts, validation annotations, and consistent error envelopes matching `docs/api/api-contracts.md`.
+
+    - path: "infrastructure/**"
+      instructions: |
+        - Check Docker and Docker Compose hardening (no hardcoded secrets, non-root runtime users where practical, pinned major versions, health checks).
+        - Flag any committed keystores, certificates, or populated environment files.
+
+    - path: ".github/**"
+      instructions: |
+        - Verify minimal GitHub Actions `permissions`, safe `pull_request_target` usage (never checking out untrusted contributor code in privileged jobs), timeouts, concurrency controls, and pinned action major versions.
+
+chat:
+  auto_reply: true
