@@ -88,3 +88,6 @@ Thumbs.db
 !.vscode/extensions.json
 *.swp
 *.swo
+
+# Local Stitch design tool metadata (preserved locally, excluded from future commits)
+.stitch/metadata.json
