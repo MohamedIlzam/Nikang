@@ -7,6 +7,19 @@ export default defineConfig({
     globals: true,
     include: ["src/__tests__/**/*.test.ts"],
     clearMocks: true,
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html", "lcov"],
+      reportsDirectory: "./coverage",
+      include: [
+        "src/lib/**",
+        "src/services/**",
+        "src/mocks/**",
+        "src/i18n/**",
+        "src/config/**",
+      ],
+      exclude: ["src/__tests__/**", "**/*.d.ts"],
+    },
   },
   resolve: {
     alias: {
