@@ -5,8 +5,12 @@ Thank you for helping build a free, community-driven sharing marketplace for Sri
 ## Before You Start
 
 1. Check [`ROADMAP.md`](ROADMAP.md) and [`docs/contributing/issue-backlog.md`](docs/contributing/issue-backlog.md) to find open work and confirm scope.
-2. Open or comment on an issue before starting large changes so we avoid duplicate effort.
-3. Note that backend architecture, database schema, self-hosted WSO2 Identity Server setup, authentication/authorization, core reservation transactions, and production deployment are currently **maintainer-owned**.
+2. Read the concise engineering guides in [`docs/development/`](docs/development/):
+   - [Git Workflow Guide](docs/development/git-workflow.md)
+   - [CI/CD & Coverage Guide](docs/development/ci-cd.md)
+   - [Code Review & CodeRabbit Guide](docs/development/code-review.md)
+3. Open or comment on an issue before starting large changes so we avoid duplicate effort.
+4. Note that backend architecture, database schema, self-hosted WSO2 Identity Server setup, authentication/authorization, core reservation transactions, and production deployment are currently **maintainer-owned**.
 
 ## Fork-Based Workflow
 
@@ -26,6 +30,7 @@ Thank you for helping build a free, community-driven sharing marketplace for Sri
    npm run typecheck
    npm run lint
    npm test
+   npm run test:coverage
    npm run build
    ```
 5. Open a Pull Request filling out `.github/PULL_REQUEST_TEMPLATE.md`.
