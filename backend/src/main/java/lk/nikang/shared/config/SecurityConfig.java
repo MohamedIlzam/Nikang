@@ -38,7 +38,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/listings/mine").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/v1/listings/mine", "/api/v1/wanted-requests/*/offers").authenticated()
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/categories/**",
                     "/api/v1/locations/**",
