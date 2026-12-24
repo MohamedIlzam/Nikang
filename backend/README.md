@@ -1,27 +1,32 @@
 # Nikang Backend
 
-**Status:** Reserved placeholder — backend implementation begins in **Phase 1**.
+Java 21 modular monolith API built with **Spring Boot 3.4**, **Spring Modulith**, **Spring Security**, **PostgreSQL + PostGIS**, **Flyway**, and **OpenAPI**.
 
-This directory will house the Nikang API service built with:
+## Current Status (Milestone 1)
 
-- **Java 21** & **Maven**
-- **Spring Boot** & **Spring Modulith**
-- **Spring Security** (OAuth 2.0 / OpenID Connect with self-hosted **WSO2 Identity Server**)
-- **PostgreSQL** with **PostGIS** (spatial radius/distance queries)
-- **Flyway** (versioned database migrations)
-- **REST APIs** (`/api/v1/*`) & **Server-Sent Events** (real-time messaging and reservation updates)
-- **S3-compatible object storage** integration (presigned uploads with MIME verification and EXIF stripping)
+- **Implemented:** Project foundation, Maven Wrapper (`./mvnw`), environment profiles (`local`, `prod`), global error envelope (`ApiErrorResponse`), request ID logging, CORS & baseline security config, OpenAPI (`/swagger-ui.html`), Actuator health probes (`/actuator/health`), complete Flyway V1/V2 schema with PostGIS spatial indexes & partial unique concurrency constraints, `categories` (`GET /api/v1/categories`), `locations` (`GET /api/v1/locations/towns`), Spring Modulith verification test, and Testcontainers PostGIS integration test.
+- **Upcoming:** WSO2 Identity Server OAuth 2.0 / OIDC auth (M2), listings + spatial search + S3 media (M3), requests/reservations/wanted/bookmarks (M4), SSE messaging (M5).
 
-## Planned Domain Modules
+## Run Locally (Windows PowerShell)
 
-See [`docs/architecture/module-boundaries.md`](../docs/architecture/module-boundaries.md) and [`docs/api/api-contracts.md`](../docs/api/api-contracts.md) for proposed module responsibilities and REST contracts:
+1. Start local infrastructure from `../infrastructure/`:
+   ```powershell
+   cd ..\infrastructure
+   docker compose up -d
+   ```
+2. Run the API with Java 21 and the `local` profile (loads fictional dev seed data from `db/seed`):
+   ```powershell
+   cd ..\backend
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+   ```
+3. Run tests (unit, Modulith architecture, and PostGIS Testcontainers when Docker is running):
+   ```powershell
+   .\mvnw.cmd test
+   ```
 
-- `identity`
-- `listings`
-- `wanted`
-- `requests` (requests & reservations)
-- `bookmarks`
-- `messaging`
-- `moderation`
+## Useful Local URLs
 
-Frontend dependencies live independently inside [`../frontend/`](../frontend/). Do not add Node.js dependencies to this directory.
+- Health check: `http://localhost:8080/actuator/health`
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Categories API: `http://localhost:8080/api/v1/categories`
+- Towns API: `http://localhost:8080/api/v1/locations/towns`
