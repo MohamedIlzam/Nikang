@@ -1,0 +1,373 @@
+package lk.nikang.listings;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import lk.nikang.categories.CategoryService;
+import lk.nikang.locations.LocationService;
+import lk.nikang.locations.TownEntity;
+import lk.nikang.locations.TownRepository;
+import lk.nikang.media.ImageSanitizer;
+import lk.nikang.media.MediaService;
+import lk.nikang.shared.api.PageResponse;
+import lk.nikang.shared.exception.BadRequestException;
+import lk.nikang.shared.exception.ForbiddenOperationException;
+import lk.nikang.shared.exception.ResourceNotFoundException;
+import lk.nikang.shared.security.AuthenticatedUser;
+import lk.nikang.users.PublicUserSummary;
+import lk.nikang.users.UserService;
+import org.locationtech.jts.geom.Point;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class ListingService {
+
+    private static final int MAX_IMAGES = 5;
+    private static final int MAX_SUMMARY_LENGTH = 160;
+
+    private final ListingRepository listingRepository;
+    private final ListingSearchDao listingSearchDao;
+    private final CategoryService categoryService;
+    private final LocationService locationService;
+    private final TownRepository townRepository;
+    private final UserService userService;
+    private final MediaService mediaService;
+
+    public ListingService(
+        ListingRepository listingRepository,
+        ListingSearchDao listingSearchDao,
+        CategoryService categoryService,
+        LocationService locationService,
+        TownRepository townRepository,
+        UserService userService,
+        MediaService mediaService
+    ) {
+        this.listingRepository = listingRepository;
+        this.listingSearchDao = listingSearchDao;
+        this.categoryService = categoryService;
+        this.locationService = locationService;
+        this.townRepository = townRepository;
+        this.userService = userService;
+        this.mediaService = mediaService;
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ListingResponse> search(ListingSearchQuery query, AuthenticatedUser viewer) {
+        TownEntity refTown = null;
+        if (query.town() != null && !query.town().isBlank() && !"all".equalsIgnoreCase(query.town().trim())) {
+            refTown = locationService.requireTown(query.town());
+        }
+
+        int size = Math.clamp(query.size(), 1, 50);
+        int page = Math.max(query.page(), 0);
+        ListingSearchDao.SearchResultPage result = listingSearchDao.search(query, refTown);
+        if (result.rows().isEmpty()) {
+            return new PageResponse<>(List.of(), page, size, 0L, 0, false);
+        }
+
+        List<UUID> listingIds = result.rows().stream().map(ListingSearchDao.ListingRow::id).toList();
+        Set<UUID> giverIds = result.rows().stream().map(ListingSearchDao.ListingRow::giverId).collect(Collectors.toSet());
+        Set<String> townCodes = result.rows().stream().map(ListingSearchDao.ListingRow::townCode).collect(Collectors.toSet());
+
+        Map<UUID, List<ListingImageDto>> imagesByListing = listingSearchDao.loadImagesByListingIds(listingIds);
+        Map<UUID, PublicUserSummary> giversById = userService.findSummariesByIds(giverIds);
+        Map<String, TownEntity> townsByCode = townRepository.findAllById(townCodes).stream()
+            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+
+        List<ListingResponse> content = result.rows().stream()
+            .map(row -> toResponse(
+                row,
+                imagesByListing.getOrDefault(row.id(), List.of()),
+                giversById.get(row.giverId()),
+                townsByCode.get(row.townCode()),
+                viewer
+            ))
+            .toList();
+
+        int totalPages = (int) Math.ceil((double) result.totalElements() / size);
+        boolean hasNext = page + 1 < totalPages;
+        return new PageResponse<>(content, page, size, result.totalElements(), totalPages, hasNext);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListingResponse> getMine(AuthenticatedUser currentUser) {
+        List<ListingEntity> entities = listingRepository.findByGiverIdOrderByCreatedAtDesc(currentUser.id());
+        if (entities.isEmpty()) {
+            return List.of();
+        }
+        Set<String> townCodes = entities.stream().map(ListingEntity::getTownCode).collect(Collectors.toSet());
+        Map<String, TownEntity> townsByCode = townRepository.findAllById(townCodes).stream()
+            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        PublicUserSummary giver = userService.requireSummary(currentUser.id());
+
+        return entities.stream()
+            .map(entity -> toResponse(entity, townsByCode.get(entity.getTownCode()), giver, true, true))
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public ListingResponse getById(UUID listingId, AuthenticatedUser viewer) {
+        ListingEntity entity = requireListing(listingId);
+        TownEntity town = townRepository.findById(entity.getTownCode()).orElse(null);
+        PublicUserSummary giver = userService.requireSummary(entity.getGiverId());
+
+        boolean isMine = viewer != null && viewer.id().equals(entity.getGiverId());
+        boolean canViewPrivateHandover = isMine
+            || (viewer != null && listingRepository.isAcceptedRequester(entity.getId(), viewer.id()));
+
+        return toResponse(entity, town, giver, isMine, canViewPrivateHandover);
+    }
+
+    @Transactional
+    public ListingResponse create(AuthenticatedUser currentUser, CreateListingRequest request) {
+        String categoryCode = categoryService.requireCategory(request.category());
+        TownEntity town = locationService.requireTown(request.town());
+        validateDeadline(request.isUrgent(), request.deadlineAt());
+
+        String title = request.title().trim();
+        String description = request.description().trim();
+        String summary = buildSummary(description);
+
+        ListingEntity entity = new ListingEntity(
+            currentUser.id(),
+            title,
+            summary,
+            description,
+            categoryCode,
+            request.condition(),
+            ListingStatus.AVAILABLE,
+            request.isUrgent(),
+            request.deadlineAt(),
+            town.getCode(),
+            copyPoint(town.getLocation()),
+            trimToEmpty(request.handoverSpot()),
+            trimToEmpty(request.pickupNotes())
+        );
+
+        if (request.images() != null && !request.images().isEmpty()) {
+            entity.replaceImages(buildImages(request.images(), currentUser.id()));
+        }
+
+        ListingEntity saved = listingRepository.saveAndFlush(entity);
+        PublicUserSummary giver = userService.requireSummary(currentUser.id());
+        return toResponse(saved, town, giver, true, true);
+    }
+
+    @Transactional
+    public ListingResponse update(AuthenticatedUser currentUser, UUID listingId, UpdateListingRequest request) {
+        ListingEntity entity = requireOwnedListing(listingId, currentUser);
+
+        if (request.title() != null) {
+            entity.setTitle(request.title().trim());
+        }
+        if (request.description() != null) {
+            String desc = request.description().trim();
+            entity.setDescription(desc);
+            entity.setSummary(buildSummary(desc));
+        }
+        if (request.category() != null) {
+            entity.setCategoryCode(categoryService.requireCategory(request.category()));
+        }
+        if (request.condition() != null) {
+            entity.setCondition(request.condition());
+        }
+        if (request.town() != null) {
+            TownEntity town = locationService.requireTown(request.town());
+            entity.setTownCode(town.getCode());
+            entity.setPublicPoint(copyPoint(town.getLocation()));
+        }
+
+        boolean nextUrgent = request.isUrgent() != null ? request.isUrgent() : entity.isUrgent();
+        Instant nextDeadline = request.deadlineAt() != null ? request.deadlineAt() : entity.getDeadlineAt();
+        validateDeadline(nextUrgent, nextDeadline);
+        entity.setUrgent(nextUrgent);
+        entity.setDeadlineAt(nextUrgent ? nextDeadline : request.deadlineAt());
+
+        if (request.handoverSpot() != null) {
+            entity.setHandoverSpot(trimToEmpty(request.handoverSpot()));
+        }
+        if (request.pickupNotes() != null) {
+            entity.setPickupNotes(trimToEmpty(request.pickupNotes()));
+        }
+        if (request.images() != null) {
+            entity.replaceImages(buildImages(request.images(), currentUser.id()));
+        }
+
+        ListingEntity saved = listingRepository.saveAndFlush(entity);
+        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        PublicUserSummary giver = userService.requireSummary(currentUser.id());
+        return toResponse(saved, town, giver, true, true);
+    }
+
+    @Transactional
+    public ListingResponse updateStatus(AuthenticatedUser currentUser, UUID listingId, ListingStatus nextStatus) {
+        ListingEntity entity = requireOwnedListing(listingId, currentUser);
+        ListingLifecycle.assertTransition(entity.getStatus(), nextStatus);
+        entity.setStatus(nextStatus);
+
+        ListingEntity saved = listingRepository.saveAndFlush(entity);
+        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        PublicUserSummary giver = userService.requireSummary(currentUser.id());
+        return toResponse(saved, town, giver, true, true);
+    }
+
+    @Transactional
+    public void remove(AuthenticatedUser currentUser, UUID listingId) {
+        ListingEntity entity = requireOwnedListing(listingId, currentUser);
+        ListingLifecycle.assertTransition(entity.getStatus(), ListingStatus.REMOVED);
+        entity.setStatus(ListingStatus.REMOVED);
+        listingRepository.saveAndFlush(entity);
+    }
+
+    private ListingEntity requireListing(UUID listingId) {
+        return listingRepository.findById(listingId)
+            .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
+    }
+
+    private ListingEntity requireOwnedListing(UUID listingId, AuthenticatedUser currentUser) {
+        ListingEntity entity = requireListing(listingId);
+        if (!entity.getGiverId().equals(currentUser.id())) {
+            throw new ForbiddenOperationException(
+                "NOT_LISTING_OWNER",
+                "Only the owner of this listing can perform this action."
+            );
+        }
+        return entity;
+    }
+
+    private List<ListingImageEntity> buildImages(List<CreateListingImageRequest> requests, UUID userId) {
+        if (requests.size() > MAX_IMAGES) {
+            throw new BadRequestException("TOO_MANY_IMAGES", "At most 5 images are allowed per listing.");
+        }
+        List<ListingImageEntity> entities = new ArrayList<>(requests.size());
+        for (int i = 0; i < requests.size(); i++) {
+            CreateListingImageRequest req = requests.get(i);
+            String objectKey = req.objectKey().trim();
+            if (!mediaService.isValidObjectKeyForUser(objectKey, userId)) {
+                throw new BadRequestException(
+                    "INVALID_IMAGE_KEY",
+                    "Image object key is invalid or does not belong to the current user."
+                );
+            }
+            String contentType = req.contentType().trim().toLowerCase();
+            ImageSanitizer.validateMetadata(contentType, req.sizeBytes(), ImageSanitizer.MAX_FILE_SIZE_BYTES);
+            String publicUrl = mediaService.buildPublicUrl(objectKey);
+            entities.add(new ListingImageEntity(
+                objectKey,
+                publicUrl,
+                trimToEmpty(req.alt()),
+                contentType,
+                req.sizeBytes(),
+                (short) i,
+                false
+            ));
+        }
+        return entities;
+    }
+
+    private void validateDeadline(boolean isUrgent, Instant deadlineAt) {
+        if (isUrgent && (deadlineAt == null || !deadlineAt.isAfter(Instant.now()))) {
+            throw new BadRequestException(
+                "INVALID_DEADLINE",
+                "Urgent pickups require a future collection deadline."
+            );
+        }
+    }
+
+    private String buildSummary(String description) {
+        String collapsed = description.replaceAll("\\s+", " ").trim();
+        if (collapsed.length() <= MAX_SUMMARY_LENGTH) {
+            return collapsed;
+        }
+        return collapsed.substring(0, MAX_SUMMARY_LENGTH - 3).trim() + "...";
+    }
+
+    private String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private Point copyPoint(Point source) {
+        Point copy = (Point) source.copy();
+        copy.setSRID(4326);
+        return copy;
+    }
+
+    private ListingResponse toResponse(
+        ListingSearchDao.ListingRow row,
+        List<ListingImageDto> images,
+        PublicUserSummary giver,
+        TownEntity town,
+        AuthenticatedUser viewer
+    ) {
+        boolean isMine = viewer != null && viewer.id().equals(row.giverId());
+        PrivateHandoverDto privateHandover = isMine
+            ? new PrivateHandoverDto(row.pickupNotes(), row.handoverSpot())
+            : null;
+        PublicLocationDto location = new PublicLocationDto(
+            town != null ? town.getName() : row.townCode(),
+            town != null ? town.getDistrict() : "",
+            row.distanceKm()
+        );
+        return new ListingResponse(
+            row.id(),
+            row.title(),
+            row.summary(),
+            row.description(),
+            row.categoryCode(),
+            row.condition(),
+            row.status(),
+            row.isUrgent(),
+            row.deadlineAt(),
+            images,
+            location,
+            privateHandover,
+            giver,
+            row.createdAt(),
+            row.updatedAt(),
+            isMine
+        );
+    }
+
+    private ListingResponse toResponse(
+        ListingEntity entity,
+        TownEntity town,
+        PublicUserSummary giver,
+        boolean isMine,
+        boolean canViewPrivateHandover
+    ) {
+        List<ListingImageDto> images = entity.getImages().stream()
+            .map(img -> new ListingImageDto(img.getId(), img.getPublicUrl(), img.getAltText(), img.getSortOrder()))
+            .toList();
+        PublicLocationDto location = new PublicLocationDto(
+            town != null ? town.getName() : entity.getTownCode(),
+            town != null ? town.getDistrict() : "",
+            null
+        );
+        PrivateHandoverDto privateHandover = canViewPrivateHandover
+            ? new PrivateHandoverDto(entity.getPickupNotes(), entity.getHandoverSpot())
+            : null;
+        return new ListingResponse(
+            entity.getId(),
+            entity.getTitle(),
+            entity.getSummary(),
+            entity.getDescription(),
+            entity.getCategoryCode(),
+            entity.getCondition(),
+            entity.getStatus(),
+            entity.isUrgent(),
+            entity.getDeadlineAt(),
+            images,
+            location,
+            privateHandover,
+            giver,
+            entity.getCreatedAt(),
+            entity.getUpdatedAt(),
+            isMine
+        );
+    }
+}

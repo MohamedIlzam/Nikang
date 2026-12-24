@@ -53,6 +53,15 @@ nikang:
     frontend-redirect-uri: ${FRONTEND_URL:http://localhost:3000}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  media:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    public-base-url: ${S3_PUBLIC_BASE_URL:http://localhost:9000/nikang-media}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:nikang-media}
+    access-key: ${S3_ACCESS_KEY:nikang_minio_local}
+    secret-key: ${S3_SECRET_KEY:nikang_minio_local_secret}
+    max-file-size-bytes: ${MEDIA_MAX_FILE_SIZE_BYTES:5242880}
+    presign-expiry-minutes: ${MEDIA_PRESIGN_EXPIRY_MINUTES:10}
 
 logging:
   pattern:
