@@ -43,9 +43,11 @@ frontend/next-env.d.ts
 secrets/
 
 # Database backups and local development databases
-# Keep versioned Flyway migration scripts tracked
+# Keep versioned Flyway migration scripts, dev seeds, and PostGIS init SQL tracked
 *.sql
 !backend/src/main/resources/db/migration/**/*.sql
+!backend/src/main/resources/db/seed/**/*.sql
+!infrastructure/postgres/init/**/*.sql
 *.dump
 *.bak
 *.sqlite
