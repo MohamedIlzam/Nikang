@@ -7,6 +7,12 @@ spring:
     locations:
       - classpath:db/migration
 
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
 springdoc:
   api-docs:
     enabled: ${OPENAPI_ENABLED:false}
