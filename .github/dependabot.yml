@@ -30,18 +30,17 @@ updates:
       - "dependencies"
       - "ci/cd"
 
-  # Phase 1: Uncomment once backend/pom.xml exists.
-  # - package-ecosystem: "maven"
-  #   directory: "/backend"
-  #   schedule:
-  #     interval: "weekly"
-  #     day: "monday"
-  #   open-pull-requests-limit: 5
-  #   groups:
-  #     spring-and-deps:
-  #       update-types:
-  #         - "minor"
-  #         - "patch"
-  #   labels:
-  #     - "dependencies"
-  #     - "backend"
+  - package-ecosystem: "maven"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      spring-and-deps:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "backend"

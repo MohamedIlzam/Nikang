@@ -19,15 +19,18 @@ This roadmap separates **completed** work from **planned** milestones. No backen
 - Aligned architecture docs to **self-hosted WSO2 Identity Server**, **Flyway**, **Docker Compose**, **S3-compatible object storage**, and **GitHub Actions** (optional future **WSO2 API Manager**).
 - Added OSS documentation, issue/PR templates, `CODEOWNERS`, Dependabot, Frontend CI workflow, licensing decision brief, and contributor backlog.
 
-## Phase 1 — Core Backend & Identity *(Planned — Maintainer-Led)*
+## Phase 1 — Core Backend & Identity *(Implemented on `feat/backend-foundation`)*
 
-1. Initialize Java 21 / Maven / Spring Boot / Spring Modulith service in `backend/`.
-2. Provision Docker Compose stack in `infrastructure/` (PostgreSQL + PostGIS, self-hosted WSO2 Identity Server, local S3-compatible storage).
-3. Author Flyway migrations for core schema and PostGIS spatial indexes.
-4. Implement OAuth 2.0 / OIDC login (Auth Code + PKCE BFF cookie session) with Spring Security and self-hosted WSO2 Identity Server.
-5. Deliver REST APIs for listings, PostGIS spatial search, presigned photo uploads (with EXIF stripping), wanted requests, bookmarks, requests, and transactional single-active reservations.
-6. Implement participant-scoped messaging and Server-Sent Events (SSE) for real-time updates.
-7. Connect `frontend/` by switching `NEXT_PUBLIC_DATA_MODE=api` and layering TanStack Query over `frontend/src/services/*`.
+1. Initialized Java 21 / Maven Wrapper / Spring Boot 3.4 / Spring Modulith 1.3 service in `backend/`.
+2. Provisioned Docker Compose stack in `infrastructure/` (PostgreSQL 16 + PostGIS 3.4, MinIO, optional self-hosted WSO2 Identity Server 7.0 `identity` profile).
+3. Authored Flyway migrations (`V1__init_schema.sql`, `V2__seed_reference_data.sql`, plus local repeatable seed `R__dev_seed_data.sql`) with PostGIS GiST indexes and partial unique reservation constraints.
+4. Implemented OAuth 2.0 / OIDC login profile (`oidc`) with Spring Security BFF HTTP-only cookie sessions, SPA CSRF, and auto-provisioned user profiles (`lk.nikang.users`).
+5. Delivered REST APIs for categories, locations, listings (PostGIS radius/distance search + lifecycle transitions), S3 presigned photo uploads (`ImageSanitizer` magic-byte check & EXIF stripping), wanted requests & offers, bookmarks, item requests, and row-locked single-active reservations (`lk.nikang.reservations`).
+6. Implemented participant-scoped messaging and Server-Sent Events (SSE) real-time updates (`lk.nikang.messaging`).
+7. Wired `frontend/` API mode (`NEXT_PUBLIC_DATA_MODE=api`) with `X-XSRF-TOKEN` CSRF headers, `PageResponse` unwrapping, redacted `privateHandover` handling, safe unauthenticated browsing, and SSE reconnection.
+8. Verified with GitHub Actions `Backend CI` (Spring Modulith `verify()` + PostGIS Testcontainers integration & concurrency tests) and local frontend checks (`typecheck`, `lint`, 28 Vitest tests, `next build`).
+
+See [`docs/architecture/phase-1-summary.md`](docs/architecture/phase-1-summary.md) for the module graph, ER diagram, endpoint matrix, and local Docker / 2-user E2E runbook.
 
 ## Phase 2 — Trust, Safety & Hardening *(Planned)*
 

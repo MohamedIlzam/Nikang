@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Phase 1 — Core Backend & Real Marketplace Implementation (`feat/backend-foundation`)
+
+#### Added
+- Docker Compose development stack in `infrastructure/` (`postgis/postgis:16-3.4-alpine`, `minio`, `mc`, and optional `wso2/wso2is:7.0.0` under the `identity` profile) with PostgreSQL init script (`01-extensions.sql`).
+- Java 21 / Spring Boot 3.4.5 / Spring Modulith 1.3.5 backend in `backend/` with bundled Maven Wrapper (`mvnw` / `mvnw.cmd`), `local` / `prod` / `oidc` profiles, global error envelope (`ApiErrorResponse`), `PageResponse`, OpenAPI/Swagger, and `Backend CI` GitHub Actions workflow.
+- Flyway schema (`V1__init_schema.sql`, `V2__seed_reference_data.sql`, local `R__dev_seed_data.sql`) with 15 marketplace tables, `event_publication`, PostGIS `GEOGRAPHY(POINT, 4326)`, GiST indexes, and partial unique indexes (`uq_active_item_request`, `uq_single_active_reservation_per_listing`).
+- WSO2 Identity Server OAuth 2.0 / OIDC BFF session authentication (`NIKANG_SESSION` HTTP-only cookie, `secure: true` in `prod`, SPA CSRF), first-login user provisioning, and `/api/v1/auth/me`, `/api/v1/auth/logout`, `/api/v1/users/me` (`lk.nikang.users`).
+- Media storage module (`lk.nikang.media`) with path-style AWS SDK v2 S3 presigner (`POST /api/v1/media/presign`), magic-byte content validation, and `ImageIO` EXIF stripping for JPEG/PNG.
+- Listings module (`lk.nikang.listings`) with PostGIS `ST_DWithin` / `ST_Distance` search, owner-only guards, `ListingLifecycle` transitions, and strict `privateHandover` redaction for public/non-accepted viewers.
+- Requests & reservations module (`lk.nikang.reservations`) enforcing single active reservation via `PESSIMISTIC_WRITE` row locks plus PostgreSQL partial unique constraint, with 2-thread concurrency Testcontainers test.
+- Wanted board & offers (`lk.nikang.wanted`) and bookmarks (`lk.nikang.bookmarks`) modules.
+- Participant-scoped messaging and real-time Server-Sent Events hub (`lk.nikang.messaging`, `GET /api/v1/events`) with microsecond-aligned read cursors and paginated message history.
+- Frontend API mode integration (`frontend/src/lib/api/httpClient.ts`, `services/*`, `MarketplaceDataContext.tsx`) adding `X-XSRF-TOKEN` double-submit headers, `PageResponse` unwrapping, redacted `privateHandover` normalization, credentialed SSE subscription with exponential-backoff reconnect, and `apiServices.test.ts` (28 total frontend tests).
+- Architecture & API summary document in `docs/architecture/phase-1-summary.md`.
+
 ### Phase 0.5 — Open-Source Readiness & Monorepo Restructuring
 
 #### Added

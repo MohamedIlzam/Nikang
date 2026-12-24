@@ -2,7 +2,7 @@
 
 A community-driven, **100% free** sharing marketplace for Sri Lanka. No buying, selling, deposits, bidding, or barter — just neighbours, students, and families passing useful items forward.
 
-> **Project status:** Pre-release (frontend-first). The Next.js frontend lives in `frontend/` and runs against a versioned browser mock store. The Java Spring Boot backend, PostgreSQL/PostGIS database, and self-hosted WSO2 Identity Server infrastructure are **planned for Phase 1** and have not yet been implemented.
+> **Project status:** Pre-release (Phase 1 core backend implemented on `feat/backend-foundation`). The Next.js frontend lives in `frontend/` and supports both `NEXT_PUBLIC_DATA_MODE=mock` (browser mock store) and `NEXT_PUBLIC_DATA_MODE=api` (Spring Boot REST + SSE). The Java 21 / Spring Boot / Spring Modulith API lives in `backend/` with Flyway PostGIS migrations and Testcontainers-backed CI. Live 2-user E2E verification against a running Docker + WSO2 Identity Server stack remains pending local Docker startup.
 
 ---
 
@@ -14,11 +14,12 @@ Useful household items, university textbooks, electronics, and repairable bicycl
 
 | Area | Status | Location |
 | --- | --- | --- |
-| Next.js 15 / React 19 / TypeScript frontend | **Implemented (mock data mode)** | [`frontend/`](frontend/) |
+| Next.js 15 / React 19 / TypeScript frontend | **Implemented (mock + API mode)** | [`frontend/`](frontend/) |
 | Domain models, validation, service boundaries & unit tests | **Implemented (Phase 0)** | `frontend/src/` |
-| Java 21 / Spring Boot / Spring Modulith backend | **Planned (Phase 1)** | [`backend/`](backend/) |
-| PostgreSQL + PostGIS, Flyway, WSO2 Identity Server, Docker Compose | **Planned (Phase 1)** | [`infrastructure/`](infrastructure/) |
-| Cross-application E2E & performance tests | **Planned (Phase 1+)** | [`tests/`](tests/) |
+| Java 21 / Spring Boot 3.4 / Spring Modulith backend | **Implemented (Phase 1)** | [`backend/`](backend/) |
+| PostgreSQL + PostGIS, Flyway migrations & Docker Compose | **Implemented (Phase 1)** | [`infrastructure/`](infrastructure/), `backend/src/main/resources/db/` |
+| Self-hosted WSO2 Identity Server OIDC profile & BFF session | **Implemented (`oidc` profile)** | `backend/src/main/resources/application-oidc.yml` |
+| Cross-application 2-user E2E & performance tests | **Planned (Phase 2)** | [`tests/`](tests/) |
 
 ## Implemented Frontend Features
 
@@ -44,17 +45,17 @@ Useful household items, university textbooks, electronics, and repairable bicycl
 ## Technology Stack
 
 - **Frontend (Implemented):** Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind CSS, Motion, Vitest, ESLint 9.
-- **Backend (Planned):** Java 21, Maven, Spring Boot, Spring Modulith, Spring Security, REST APIs, Server-Sent Events, OpenAPI.
-- **Data & Identity (Planned):** PostgreSQL + PostGIS, Flyway, self-hosted WSO2 Identity Server (OAuth 2.0 / OIDC), S3-compatible object storage.
-- **Tooling & CI:** Docker Compose (planned), GitHub Actions (`frontend-ci.yml`), Dependabot.
+- **Backend (Implemented in Phase 1):** Java 21, Maven Wrapper, Spring Boot 3.4, Spring Modulith 1.3, Spring Security (OAuth 2.0 / OIDC BFF), REST APIs, Server-Sent Events (SSE), OpenAPI / Swagger.
+- **Data & Identity (Implemented / Configured):** PostgreSQL 16 + PostGIS 3.4, Flyway, MinIO (S3-compatible object storage), self-hosted WSO2 Identity Server 7.0 (`oidc` profile).
+- **Tooling & CI:** Docker Compose (`infrastructure/`), GitHub Actions (`frontend-ci.yml`, `backend-ci.yml`), Dependabot.
 
 ## Repository Structure
 
 ```text
 nikang/
   frontend/         # Next.js 15 App Router frontend + colocated unit tests
-  backend/          # Reserved for Java 21 Spring Boot / Spring Modulith API
-  infrastructure/   # Reserved for Docker Compose, PostGIS, WSO2 IS & deployment config
+  backend/          # Java 21 Spring Boot / Spring Modulith API + Testcontainers tests
+  infrastructure/   # Docker Compose (PostGIS, MinIO, WSO2 IS profile) & init scripts
   tests/            # Reserved for future cross-application E2E & performance tests
   docs/             # Architecture, API contracts, security plan, audit & backlog docs
   .github/          # Issue/PR templates, CODEOWNERS, CI workflows, Dependabot
@@ -67,7 +68,36 @@ nikang/
 
 ### Prerequisites
 
-- Node.js 22+ (tested with modern Node LTS) and npm
+- Node.js 22+ and npm (for `frontend/`)
+- Java 21 (for `backend/`; Maven Wrapper `./mvnw` / `.\mvnw.cmd` is bundled)
+- Docker Desktop (for PostGIS, MinIO, optional WSO2 IS profile, and running Testcontainers locally)
+
+### Start Local Infrastructure
+
+```powershell
+cd infrastructure
+Copy-Item .env.example .env
+docker compose up -d
+# Optional: also start self-hosted WSO2 Identity Server 7.0
+docker compose --profile identity up -d
+```
+
+### Run the Backend
+
+```powershell
+cd backend
+$env:SPRING_PROFILES_ACTIVE = "local"   # add ",oidc" when WSO2 IS is running
+.\mvnw.cmd spring-boot:run
+```
+
+Open Swagger UI at `http://localhost:8080/swagger-ui.html` and health check at `http://localhost:8080/actuator/health`.
+
+Run backend checks (unit tests, Spring Modulith verification, and PostGIS Testcontainers when Docker is running):
+
+```powershell
+cd backend
+.\mvnw.cmd -B verify
+```
 
 ### Run the Frontend
 
@@ -78,7 +108,7 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend runs in `NEXT_PUBLIC_DATA_MODE=mock` by default and persists changes safely in browser `localStorage` (`nikang_mock_store_v1`). Demo profile switching is automatically disabled when `NEXT_PUBLIC_APP_ENV=production`.
+Open `http://localhost:3000`. The frontend runs in `NEXT_PUBLIC_DATA_MODE=mock` by default and persists changes safely in browser `localStorage` (`nikang_mock_store_v1`). Set `NEXT_PUBLIC_DATA_MODE=api` and `NEXT_PUBLIC_API_BASE_URL=http://localhost:8080/api/v1` in `frontend/.env.local` to connect to the live Spring Boot backend (API mode never silently falls back to mock data). Demo profile switching is automatically disabled when `NEXT_PUBLIC_APP_ENV=production`.
 
 ### Quality Checks & Tests
 
@@ -101,6 +131,7 @@ npm run build          # Production Next.js build
 
 ## Documentation
 
+- [Phase 1 Architecture & API Summary](docs/architecture/phase-1-summary.md)
 - [Frontend Architecture](docs/architecture/frontend-architecture.md)
 - [System Design](docs/architecture/system-design.md)
 - [Database Design (Proposed)](docs/architecture/database-design.md)
