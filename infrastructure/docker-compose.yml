@@ -1,0 +1,82 @@
+name: nikang-local
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    container_name: nikang-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nikang}
+      POSTGRES_USER: ${POSTGRES_USER:-nikang}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nikang_local_dev_only}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - nikang_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nikang} -d ${POSTGRES_DB:-nikang}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio:
+    image: minio/minio:RELEASE.2025-02-28T09-55-16Z
+    container_name: nikang-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-nikang_minio_local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-nikang_minio_local_secret}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - nikang_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  minio-init:
+    image: minio/mc:RELEASE.2025-02-21T16-00-46Z
+    container_name: nikang-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-nikang_minio_local}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-nikang_minio_local_secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-nikang-media}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
+      mc mb --ignore-existing local/$$MINIO_BUCKET &&
+      echo 'MinIO bucket ready:' $$MINIO_BUCKET
+      "
+    restart: "no"
+
+  wso2is:
+    image: wso2/wso2is:7.0.0
+    container_name: nikang-wso2is
+    profiles: ["identity"]
+    restart: unless-stopped
+    ports:
+      - "${WSO2_IS_PORT:-9443}:9443"
+    volumes:
+      - nikang_wso2is_data:/home/wso2carbon/wso2is-7.0.0/repository/database
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fk https://localhost:9443/api/health-check/v1.0/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 15
+      start_period: 60s
+
+volumes:
+  nikang_pgdata:
+  nikang_minio_data:
+  nikang_wso2is_data:
