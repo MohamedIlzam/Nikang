@@ -73,7 +73,7 @@ nikang/
 
 ```bash
 cd frontend
-cp .env.example .env.local
+cp .env.example .env.local   # Windows PowerShell: Copy-Item .env.example .env.local
 npm ci
 npm run dev
 ```
@@ -85,11 +85,19 @@ Open `http://localhost:3000`. The frontend runs in `NEXT_PUBLIC_DATA_MODE=mock` 
 Run from `frontend/`:
 
 ```bash
-npm run typecheck   # TypeScript strict check
-npm run lint        # ESLint (next/core-web-vitals + next/typescript)
-npm test            # Vitest unit & domain regression suite
-npm run build       # Production Next.js build
+npm run typecheck      # TypeScript strict check
+npm run lint           # ESLint (next/core-web-vitals + next/typescript)
+npm test               # Vitest unit & domain regression suite
+npm run test:coverage  # Vitest suite with v8 coverage report (frontend/coverage/)
+npm run build          # Production Next.js build
 ```
+
+### Troubleshooting
+
+- **`next build` fails while `next dev` is running:** Stop the dev server first, delete `frontend/.next`, and re-run `npm run build`.
+- **Reset local mock data:** Open browser DevTools → Application → Local Storage and remove `nikang_mock_store_v1` (and `nikang_preferences_v1` if resetting theme/language).
+- **Node version mismatch:** Use Node.js 22+ to match `.github/workflows/frontend-ci.yml`.
+- **Storage quota warning on image uploads:** Large photos are automatically compressed via Canvas in mock mode; remove older test listings from `nikang_mock_store_v1` if browser storage fills up.
 
 ## Documentation
 
@@ -102,6 +110,9 @@ npm run build       # Production Next.js build
 - [Authentication & Security Plan](docs/security/authentication-plan.md)
 - [Test Strategy](docs/testing/test-strategy.md)
 - [Contributor Issue Backlog](docs/contributing/issue-backlog.md)
+- [Git Workflow Guide](docs/development/git-workflow.md)
+- [CI/CD & Coverage Guide](docs/development/ci-cd.md)
+- [Code Review & CodeRabbit Guide](docs/development/code-review.md)
 - [Licensing Decision Brief](docs/legal/licensing-decision.md)
 
 ## Contributing & Governance
