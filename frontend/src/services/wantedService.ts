@@ -1,6 +1,6 @@
 import { getRuntimeConfig } from "@/config/env";
 import { TOWN_DISTRICTS } from "@/data/mockData";
-import { apiRequest } from "@/lib/api/httpClient";
+import { apiRequest, type PageResponse } from "@/lib/api/httpClient";
 import {
   assertMockHealthy,
   loadMockStore,
@@ -15,7 +15,8 @@ import type {
 export const wantedService = {
   async list(): Promise<readonly WantedRequest[]> {
     if (getRuntimeConfig().dataMode === "api") {
-      return apiRequest<readonly WantedRequest[]>("/wanted-requests");
+      const page = await apiRequest<PageResponse<WantedRequest>>("/wanted-requests");
+      return page.items;
     }
     assertMockHealthy();
     return loadMockStore().wantedRequests;

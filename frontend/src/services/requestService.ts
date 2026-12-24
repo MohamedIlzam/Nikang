@@ -25,8 +25,8 @@ export interface RequestSubmissionResult {
 
 export interface OfferSubmissionResult {
   readonly offer: OfferSubmission;
-  readonly message: ActivityMessage;
-  readonly bubble: ChatBubble;
+  readonly message: ActivityMessage | null;
+  readonly bubble: ChatBubble | null;
 }
 
 export const requestService = {
@@ -52,13 +52,14 @@ export const requestService = {
     actor: UserProfile | null
   ): Promise<RequestSubmissionResult> {
     if (getRuntimeConfig().dataMode === "api") {
-      return apiRequest<RequestSubmissionResult>(
+      const submission = await apiRequest<ItemRequestSubmission>(
         `/listings/${encodeURIComponent(itemId)}/requests`,
         {
           method: "POST",
           body: { note: note.trim() },
         }
       );
+      return { submission, message: null, bubble: null };
     }
 
     const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
@@ -150,13 +151,14 @@ export const requestService = {
     actor: UserProfile | null
   ): Promise<OfferSubmissionResult> {
     if (getRuntimeConfig().dataMode === "api") {
-      return apiRequest<OfferSubmissionResult>(
+      const offer = await apiRequest<OfferSubmission>(
         `/wanted-requests/${encodeURIComponent(request.id)}/offers`,
         {
           method: "POST",
           body: input,
         }
       );
+      return { offer, message: null, bubble: null };
     }
 
     const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
@@ -211,5 +213,41 @@ export const requestService = {
     }));
 
     return { offer, message, bubble };
+  },
+
+  async acceptRequest(requestId: string): Promise<void> {
+    if (getRuntimeConfig().dataMode === "api") {
+      await apiRequest<unknown>(
+        `/requests/${encodeURIComponent(requestId)}/accept`,
+        { method: "POST" }
+      );
+    }
+  },
+
+  async declineRequest(requestId: string): Promise<void> {
+    if (getRuntimeConfig().dataMode === "api") {
+      await apiRequest<unknown>(
+        `/requests/${encodeURIComponent(requestId)}/decline`,
+        { method: "POST" }
+      );
+    }
+  },
+
+  async cancelReservation(reservationId: string): Promise<void> {
+    if (getRuntimeConfig().dataMode === "api") {
+      await apiRequest<unknown>(
+        `/reservations/${encodeURIComponent(reservationId)}/cancel`,
+        { method: "POST" }
+      );
+    }
+  },
+
+  async confirmCollection(reservationId: string): Promise<void> {
+    if (getRuntimeConfig().dataMode === "api") {
+      await apiRequest<unknown>(
+        `/reservations/${encodeURIComponent(reservationId)}/confirm-collection`,
+        { method: "POST" }
+      );
+    }
   },
 };

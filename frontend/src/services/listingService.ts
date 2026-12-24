@@ -1,6 +1,6 @@
 import { getRuntimeConfig } from "@/config/env";
 import { TOWN_DISTRICTS } from "@/data/mockData";
-import { ApiError, apiRequest } from "@/lib/api/httpClient";
+import { ApiError, apiRequest, type PageResponse } from "@/lib/api/httpClient";
 import {
   CONDITION_LABELS,
   transitionListingStatus,
@@ -17,10 +17,21 @@ import type {
   UserProfile,
 } from "@/types/marketplace";
 
+function normalizeApiListing(raw: MarketplaceItem): MarketplaceItem {
+  return {
+    ...raw,
+    privateHandover: raw.privateHandover ?? {
+      pickupNotes: "",
+      handoverSpot: "",
+    },
+  };
+}
+
 export const listingService = {
   async list(): Promise<readonly MarketplaceItem[]> {
     if (getRuntimeConfig().dataMode === "api") {
-      return apiRequest<readonly MarketplaceItem[]>("/listings");
+      const page = await apiRequest<PageResponse<MarketplaceItem>>("/listings");
+      return page.items.map(normalizeApiListing);
     }
     assertMockHealthy();
     return loadMockStore().items;
@@ -29,9 +40,10 @@ export const listingService = {
   async getById(id: string): Promise<MarketplaceItem | null> {
     if (getRuntimeConfig().dataMode === "api") {
       try {
-        return await apiRequest<MarketplaceItem>(
+        const item = await apiRequest<MarketplaceItem>(
           `/listings/${encodeURIComponent(id)}`
         );
+        return normalizeApiListing(item);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
           return null;

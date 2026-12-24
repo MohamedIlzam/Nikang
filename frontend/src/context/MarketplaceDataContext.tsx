@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { getRuntimeConfig } from "@/config/env";
 import { GUEST_PARTICIPANT_ID } from "@/data/mockData";
 import { bookmarkService } from "@/services/bookmarkService";
 import { listingService } from "@/services/listingService";
@@ -98,6 +99,24 @@ export function MarketplaceDataProvider({
     setIsLoading(true);
     setError(null);
     try {
+      const isApiUnauthenticated =
+        getRuntimeConfig().dataMode === "api" && currentUser === null;
+
+      if (isApiUnauthenticated) {
+        const [loadedItems, loadedWanted] = await Promise.all([
+          listingService.list(),
+          wantedService.list(),
+        ]);
+        setItems(loadedItems);
+        setWantedRequests(loadedWanted);
+        setSavedIds([]);
+        setRequestedItems([]);
+        setOffers([]);
+        setMessages([]);
+        setChatThreads({});
+        return;
+      }
+
       const [
         loadedItems,
         loadedWanted,
@@ -130,11 +149,28 @@ export function MarketplaceDataProvider({
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    if (getRuntimeConfig().dataMode !== "api" || !currentUser) {
+      return;
+    }
+    return messagingService.subscribeToEvents(() => {
+      void messagingService
+        .listConversations()
+        .then((inbox) => {
+          setMessages(inbox.messages);
+          setChatThreads(inbox.chatThreads);
+        })
+        .catch(() => {
+          // Keep current state until next event or manual reload.
+        });
+    });
+  }, [currentUser]);
 
   const toggleSave = useCallback(async (itemId: string) => {
     setError(null);
@@ -233,11 +269,15 @@ export function MarketplaceDataProvider({
         currentUser
       );
       setOffers((prev) => [result.offer, ...prev]);
-      setMessages((prev) => [result.message, ...prev]);
-      setChatThreads((prev) => ({
-        ...prev,
-        [result.message.id]: [result.bubble],
-      }));
+      if (result.message && result.bubble) {
+        const msg = result.message;
+        const bubble = result.bubble;
+        setMessages((prev) => [msg, ...prev]);
+        setChatThreads((prev) => ({
+          ...prev,
+          [msg.id]: [bubble],
+        }));
+      }
     },
     [currentUser]
   );

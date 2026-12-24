@@ -12,6 +12,14 @@ import type {
   UserProfile,
 } from "@/types/marketplace";
 
+export interface IncomingMessageEvent {
+  readonly conversationId: string;
+  readonly messageId: string;
+  readonly senderId: string;
+  readonly text: string;
+  readonly createdAt: string;
+}
+
 export function isConversationUnreadFor(
   message: ActivityMessage,
   participantId: string
@@ -20,6 +28,67 @@ export function isConversationUnreadFor(
 }
 
 export const messagingService = {
+  /**
+   * Opens a credentialed SSE stream (`/api/v1/events`) in API mode with
+   * exponential-backoff reconnection. Returns a cleanup function.
+   */
+  subscribeToEvents(
+    onMessageCreated: (event: IncomingMessageEvent) => void
+  ): () => void {
+    const config = getRuntimeConfig();
+    if (config.dataMode !== "api" || typeof EventSource === "undefined") {
+      return () => undefined;
+    }
+
+    let disposed = false;
+    let source: EventSource | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let attempt = 0;
+
+    const connect = () => {
+      if (disposed) return;
+      source = new EventSource(`${config.apiBaseUrl}/events`, {
+        withCredentials: true,
+      });
+
+      source.addEventListener("connected", () => {
+        attempt = 0;
+      });
+
+      source.addEventListener("message.created", (rawEvent) => {
+        try {
+          const data = JSON.parse(
+            (rawEvent as MessageEvent<string>).data
+          ) as IncomingMessageEvent;
+          if (data && typeof data.conversationId === "string") {
+            onMessageCreated(data);
+          }
+        } catch {
+          // Ignore malformed SSE payload
+        }
+      });
+
+      source.onerror = () => {
+        source?.close();
+        source = null;
+        if (disposed) return;
+        const delayMs = Math.min(1000 * 2 ** attempt, 30000);
+        attempt += 1;
+        reconnectTimer = setTimeout(connect, delayMs);
+      };
+    };
+
+    connect();
+
+    return () => {
+      disposed = true;
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+      }
+      source?.close();
+    };
+  },
+
   async listConversations(): Promise<{
     readonly messages: readonly ActivityMessage[];
     readonly chatThreads: Readonly<Record<string, readonly ChatBubble[]>>;

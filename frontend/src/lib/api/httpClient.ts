@@ -27,10 +27,27 @@ export interface ApiRequestOptions {
   readonly timeoutMs?: number;
 }
 
+export interface PageResponse<T> {
+  readonly items: readonly T[];
+  readonly page: number;
+  readonly size: number;
+  readonly totalItems: number;
+  readonly totalPages: number;
+  readonly hasNext: boolean;
+}
+
+function readCsrfCookie(): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 /**
- * Centralized HTTP client targeting the future Spring Boot REST API (`/api/v1/*`).
- * Uses cookies (`credentials: "include"`) for BFF/session auth readiness rather than
- * storing sensitive bearer tokens in localStorage.
+ * Centralized HTTP client targeting the Spring Boot REST API (`/api/v1/*`).
+ * Uses cookies (`credentials: "include"`) for BFF/session auth and sends the
+ * `X-XSRF-TOKEN` double-submit header on mutating requests.
  */
 export async function apiRequest<TResponse>(
   path: string,
@@ -40,6 +57,9 @@ export async function apiRequest<TResponse>(
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${config.apiBaseUrl}${normalizedPath}`;
   const timeoutMs = options.timeoutMs ?? config.requestTimeoutMs;
+  const method = options.method ?? "GET";
+  const isMutating = method !== "GET";
+  const csrfToken = isMutating ? readCsrfCookie() : null;
 
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -55,13 +75,14 @@ export async function apiRequest<TResponse>(
 
   try {
     const response = await fetch(url, {
-      method: options.method ?? "GET",
+      method,
       credentials: "include",
       headers: {
         Accept: "application/json",
         ...(options.body !== undefined
           ? { "Content-Type": "application/json" }
           : {}),
+        ...(csrfToken ? { "X-XSRF-TOKEN": csrfToken } : {}),
         ...options.headers,
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
