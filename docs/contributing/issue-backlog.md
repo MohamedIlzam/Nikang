@@ -6,11 +6,9 @@ These **20 local backlog issues** are grounded directly in the actual repository
 
 ## Good First Issues (3)
 
-### 1. Convert `frontend/vitest.config.ts` to eliminate Vite native ESM hint
-- **Problem statement:** Running `npm test` prints a benign Vite warning because `vitest.config.ts` uses ESM syntax while `frontend/package.json` omits `"type": "module"`.
-- **Expected behaviour:** `npm test` runs cleanly with zero Vite config loader warnings.
-- **Relevant files:** `frontend/vitest.config.ts`
-- **Acceptance criteria:** Switch to `vitest.config.mts` (or document `"type": "module"` compatibility) and confirm `npm test`, `npm run lint`, and `npm run build` pass.
+### 1. Convert `frontend/vitest.config.ts` to eliminate Vite native ESM hint *(Resolved)*
+- **Status:** Completed — renamed to `frontend/vitest.config.mts` so `npm test` runs cleanly without Vite ESM config warnings.
+- **Relevant files:** `frontend/vitest.config.mts`
 - **Suggested labels:** `good first issue`, `frontend`, `chore`
 - **Difficulty:** Easy
 - **Dependencies:** None

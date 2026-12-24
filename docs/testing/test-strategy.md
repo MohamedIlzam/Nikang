@@ -2,7 +2,7 @@
 
 ## 1. Phase 0 Test Setup (Implemented)
 
-- **Runner:** Vitest (`frontend/vitest.config.ts`, `node` environment, `@/` alias mapped to `./src`).
+- **Runner:** Vitest (`frontend/vitest.config.mts`, `node` environment, `@/` alias mapped to `./src`).
 - **Commands (run from `frontend/`):** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`.
 - **Automated Suites (`frontend/src/__tests__/`):**
   1. `marketplaceFilter.test.ts` — Town & Haversine radius matching, urgent vs browse separation, query/category/city filters, nearest distance sorting, wanted request filtering.
