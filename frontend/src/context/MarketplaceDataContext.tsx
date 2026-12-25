@@ -33,11 +33,25 @@ import type {
   WantedRequest,
 } from "@/types/marketplace";
 
+export interface MarketplaceReservation {
+  readonly id: string;
+  readonly listingId: string;
+  readonly requestId: string;
+  readonly requesterId: string;
+  readonly giverId: string;
+  readonly status: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
 export interface MarketplaceDataContextValue {
   readonly items: readonly MarketplaceItem[];
+  readonly myItems: readonly MarketplaceItem[];
   readonly wantedRequests: readonly WantedRequest[];
   readonly savedIds: readonly string[];
   readonly requestedItems: readonly ItemRequestSubmission[];
+  readonly receivedRequests: readonly ItemRequestSubmission[];
+  readonly reservations: readonly MarketplaceReservation[];
   readonly offers: readonly OfferSubmission[];
   readonly messages: readonly ActivityMessage[];
   readonly chatThreads: Readonly<Record<string, readonly ChatBubble[]>>;
@@ -52,11 +66,17 @@ export interface MarketplaceDataContextValue {
     listingId: string,
     status: ListingStatus
   ) => Promise<MarketplaceItem>;
+  readonly removeListing: (listingId: string) => Promise<void>;
   readonly addWantedRequest: (
     input: CreateWantedInput
   ) => Promise<WantedRequest>;
   readonly requestItem: (itemId: string, note: string) => Promise<void>;
   readonly hasRequestedItem: (itemId: string) => boolean;
+  readonly withdrawRequest: (requestId: string) => Promise<void>;
+  readonly acceptRequest: (requestId: string) => Promise<void>;
+  readonly declineRequest: (requestId: string) => Promise<void>;
+  readonly cancelReservation: (reservationId: string) => Promise<void>;
+  readonly confirmCollection: (reservationId: string) => Promise<void>;
   readonly submitOffer: (
     request: WantedRequest,
     input: CreateOfferInput
@@ -80,12 +100,19 @@ export function MarketplaceDataProvider({
   const actorId = currentUser?.id ?? GUEST_PARTICIPANT_ID;
 
   const [items, setItems] = useState<readonly MarketplaceItem[]>([]);
+  const [myItems, setMyItems] = useState<readonly MarketplaceItem[]>([]);
   const [wantedRequests, setWantedRequests] = useState<readonly WantedRequest[]>(
     []
   );
   const [savedIds, setSavedIds] = useState<readonly string[]>([]);
   const [requestedItems, setRequestedItems] = useState<
     readonly ItemRequestSubmission[]
+  >([]);
+  const [receivedRequests, setReceivedRequests] = useState<
+    readonly ItemRequestSubmission[]
+  >([]);
+  const [reservations, setReservations] = useState<
+    readonly MarketplaceReservation[]
   >([]);
   const [offers, setOffers] = useState<readonly OfferSubmission[]>([]);
   const [messages, setMessages] = useState<readonly ActivityMessage[]>([]);
@@ -108,9 +135,12 @@ export function MarketplaceDataProvider({
           wantedService.list(),
         ]);
         setItems(loadedItems);
+        setMyItems([]);
         setWantedRequests(loadedWanted);
         setSavedIds([]);
         setRequestedItems([]);
+        setReceivedRequests([]);
+        setReservations([]);
         setOffers([]);
         setMessages([]);
         setChatThreads({});
@@ -119,24 +149,33 @@ export function MarketplaceDataProvider({
 
       const [
         loadedItems,
+        loadedMine,
         loadedWanted,
         loadedSaved,
         loadedRequests,
+        loadedReceived,
+        loadedReservations,
         loadedOffers,
         loadedConversations,
       ] = await Promise.all([
         listingService.list(),
+        listingService.listMine(),
         wantedService.list(),
         bookmarkService.list(),
         requestService.listRequests(),
+        requestService.listReceivedRequests(),
+        requestService.listReservations(),
         requestService.listOffers(),
         messagingService.listConversations(),
       ]);
 
       setItems(loadedItems);
+      setMyItems(loadedMine);
       setWantedRequests(loadedWanted);
       setSavedIds(loadedSaved);
       setRequestedItems(loadedRequests);
+      setReceivedRequests(loadedReceived);
+      setReservations(loadedReservations);
       setOffers(loadedOffers);
       setMessages(loadedConversations.messages);
       setChatThreads(loadedConversations.chatThreads);
@@ -195,6 +234,7 @@ export function MarketplaceDataProvider({
       setError(null);
       const created = await listingService.create(input, currentUser);
       setItems((prev) => [created, ...prev]);
+      setMyItems((prev) => [created, ...prev]);
       return created;
     },
     [currentUser]
@@ -210,7 +250,20 @@ export function MarketplaceDataProvider({
       setItems((prev) =>
         prev.map((item) => (item.id === listingId ? updated : item))
       );
+      setMyItems((prev) =>
+        prev.map((item) => (item.id === listingId ? updated : item))
+      );
       return updated;
+    },
+    []
+  );
+
+  const removeListing = useCallback(
+    async (listingId: string) => {
+      setError(null);
+      await listingService.remove(listingId);
+      setItems((prev) => prev.filter((item) => item.id !== listingId));
+      setMyItems((prev) => prev.filter((item) => item.id !== listingId));
     },
     []
   );
@@ -247,9 +300,54 @@ export function MarketplaceDataProvider({
           ...prev,
           [msg.id]: [bubble],
         }));
+      } else if (getRuntimeConfig().dataMode === "api") {
+        void messagingService.listConversations().then((inbox) => {
+          setMessages(inbox.messages);
+          setChatThreads(inbox.chatThreads);
+        }).catch(() => undefined);
       }
     },
     [currentUser]
+  );
+
+  const withdrawRequest = useCallback(
+    async (requestId: string) => {
+      await requestService.withdrawRequest(requestId);
+      await loadAll();
+    },
+    [loadAll]
+  );
+
+  const acceptRequest = useCallback(
+    async (requestId: string) => {
+      await requestService.acceptRequest(requestId);
+      await loadAll();
+    },
+    [loadAll]
+  );
+
+  const declineRequest = useCallback(
+    async (requestId: string) => {
+      await requestService.declineRequest(requestId);
+      await loadAll();
+    },
+    [loadAll]
+  );
+
+  const cancelReservation = useCallback(
+    async (reservationId: string) => {
+      await requestService.cancelReservation(reservationId);
+      await loadAll();
+    },
+    [loadAll]
+  );
+
+  const confirmCollection = useCallback(
+    async (reservationId: string) => {
+      await requestService.confirmCollection(reservationId);
+      await loadAll();
+    },
+    [loadAll]
   );
 
   const hasRequestedItem = useCallback(
@@ -277,6 +375,11 @@ export function MarketplaceDataProvider({
           ...prev,
           [msg.id]: [bubble],
         }));
+      } else if (getRuntimeConfig().dataMode === "api") {
+        void messagingService.listConversations().then((inbox) => {
+          setMessages(inbox.messages);
+          setChatThreads(inbox.chatThreads);
+        }).catch(() => undefined);
       }
     },
     [currentUser]
@@ -364,9 +467,12 @@ export function MarketplaceDataProvider({
   const value = useMemo<MarketplaceDataContextValue>(
     () => ({
       items,
+      myItems,
       wantedRequests,
       savedIds,
       requestedItems,
+      receivedRequests,
+      reservations,
       offers,
       messages,
       chatThreads,
@@ -378,9 +484,15 @@ export function MarketplaceDataProvider({
       isSaved,
       addItem,
       updateListingStatus,
+      removeListing,
       addWantedRequest,
       requestItem,
       hasRequestedItem,
+      withdrawRequest,
+      acceptRequest,
+      declineRequest,
+      cancelReservation,
+      confirmCollection,
       submitOffer,
       markMessageRead,
       replyToMessage,
@@ -388,9 +500,12 @@ export function MarketplaceDataProvider({
     }),
     [
       items,
+      myItems,
       wantedRequests,
       savedIds,
       requestedItems,
+      receivedRequests,
+      reservations,
       offers,
       messages,
       chatThreads,
@@ -402,9 +517,15 @@ export function MarketplaceDataProvider({
       isSaved,
       addItem,
       updateListingStatus,
+      removeListing,
       addWantedRequest,
       requestItem,
       hasRequestedItem,
+      withdrawRequest,
+      acceptRequest,
+      declineRequest,
+      cancelReservation,
+      confirmCollection,
       submitOffer,
       markMessageRead,
       replyToMessage,

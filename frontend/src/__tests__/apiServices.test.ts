@@ -160,10 +160,10 @@ describe("API mode service adapters & CSRF client", () => {
     });
   });
 
-  it("adapts ItemRequestResponse into RequestSubmissionResult", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
+  it("adapts ItemRequestResponse and opens conversation in API mode", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
         ok: true,
         status: 201,
         json: async () => ({
@@ -176,15 +176,33 @@ describe("API mode service adapters & CSRF client", () => {
           updatedAt: "2026-12-24T00:00:00Z",
         }),
       })
-    );
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          id: "conv-1",
+          listingId: "uuid-1",
+          wantedRequestId: null,
+          counterpartName: "Nimal",
+          itemTitle: "Table Fan",
+          town: "Kandy",
+          lastMessage: "Can collect tomorrow",
+          lastMessageAt: "2026-12-24T00:00:00Z",
+          participantIds: ["u-1", "u-2"],
+          unreadByParticipantIds: ["u-1"],
+          type: "request",
+        }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
 
     const result = await requestService.submitItemRequest(
       "uuid-1",
       "Can collect tomorrow",
       null
     );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(result.submission.id).toBe("req-1");
-    expect(result.message).toBeNull();
+    expect(result.message?.id).toBe("conv-1");
     expect(result.bubble).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ export function ItemCard({ item, variant = "standard" }: ItemCardProps) {
   const imageUrl = getPrimaryImageUrl(item);
   const conditionLabel = CONDITION_LABELS[item.condition];
   const distanceLabel =
-    item.location.distanceKm !== null
+    item.location.distanceKm != null
       ? `${item.location.distanceKm.toFixed(1)} km`
       : null;
 

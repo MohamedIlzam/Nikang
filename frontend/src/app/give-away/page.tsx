@@ -8,9 +8,12 @@ import {
   SAMPLE_ITEM_IMAGES,
   SRI_LANKA_TOWNS,
 } from "@/data/mockData";
+import { getRuntimeConfig } from "@/config/env";
+import { useAuth } from "@/context/AuthContext";
 import { useMarketplaceData } from "@/context/MarketplaceDataContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useSearchUi } from "@/context/SearchUiContext";
+import { mediaService } from "@/services/mediaService";
 import { getCategoryLabel } from "@/i18n/translations";
 import { buildDeadlineIsoFromPreset } from "@/lib/date";
 import { CONDITION_LABELS } from "@/lib/domain/listingTransitions";
@@ -119,6 +122,8 @@ export default function GiveAwayPage(_props: GiveAwayPageProps) {
   const { language } = usePreferences();
   const { selectedCity } = useSearchUi();
   const { addItem } = useMarketplaceData();
+  const { currentUser, openSignIn } = useAuth();
+  const isApiMode = getRuntimeConfig().dataMode === "api";
 
   const [title, setTitle] = useState<string>("");
   const [category, setCategory] = useState<ListingCategory>("electronics");
@@ -130,9 +135,12 @@ export default function GiveAwayPage(_props: GiveAwayPageProps) {
   const [description, setDescription] = useState<string>("");
   const [pickupNotes, setPickupNotes] = useState<string>("");
   const [handoverSpot, setHandoverSpot] = useState<string>("");
-  const [images, setImages] = useState<readonly CreateListingImageInput[]>([
-    { url: SAMPLE_ITEM_IMAGES[0].url, alt: SAMPLE_ITEM_IMAGES[0].label },
-  ]);
+  const [images, setImages] = useState<readonly CreateListingImageInput[]>(() =>
+    isApiMode
+      ? []
+      : [{ url: SAMPLE_ITEM_IMAGES[0].url, alt: SAMPLE_ITEM_IMAGES[0].label }]
+  );
+  const [isUploadingImage, setIsUploadingImage] = useState<boolean>(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<ListingValidationField, string>>
@@ -157,17 +165,30 @@ export default function GiveAwayPage(_props: GiveAwayPageProps) {
     }
 
     setImageError(null);
+    setIsUploadingImage(true);
     try {
-      const dataUrl = await prepareImageDataUrl(file);
-      setImages((prev) => [
-        { url: dataUrl, alt: file.name.replace(/\.[^.]+$/, "") },
-        ...prev,
-      ]);
+      if (isApiMode) {
+        if (!currentUser) {
+          openSignIn();
+          setImageError("Please sign in before uploading photos.");
+          return;
+        }
+        const uploaded = await mediaService.uploadListingImage(file);
+        setImages((prev) => [...prev, uploaded]);
+      } else {
+        const dataUrl = await prepareImageDataUrl(file);
+        setImages((prev) => [
+          { url: dataUrl, alt: file.name.replace(/\.[^.]+$/, "") },
+          ...prev,
+        ]);
+      }
       setFieldErrors((prev) => ({ ...prev, images: undefined }));
     } catch (err) {
       setImageError(
         err instanceof Error ? err.message : "Could not load selected image."
       );
+    } finally {
+      setIsUploadingImage(false);
     }
   }
 
@@ -512,10 +533,11 @@ export default function GiveAwayPage(_props: GiveAwayPageProps) {
               <span className="material-symbols-outlined text-[16px]">
                 upload
               </span>
-              <span>Add photo</span>
+              <span>{isUploadingImage ? "Uploading..." : "Add photo"}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
+                disabled={isUploadingImage}
                 onChange={(e) => void handleFileChange(e)}
                 className="sr-only"
               />
@@ -563,30 +585,32 @@ export default function GiveAwayPage(_props: GiveAwayPageProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-            {SAMPLE_ITEM_IMAGES.map((sample) => {
-              const selected = images.some((img) => img.url === sample.url);
-              return (
-                <button
-                  key={sample.url}
-                  type="button"
-                  onClick={() => handleSelectSample(sample.url, sample.label)}
-                  aria-label={`Use sample photo: ${sample.label}`}
-                  className={`relative aspect-square rounded-md overflow-hidden border-2 transition-transform ${
-                    selected
-                      ? "border-light-primary dark:border-dark-primary scale-[1.03]"
-                      : "border-transparent opacity-80 hover:opacity-100"
-                  }`}
-                >
-                  <img
-                    src={sample.url}
-                    alt={sample.label}
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              );
-            })}
-          </div>
+          {!isApiMode && (
+            <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+              {SAMPLE_ITEM_IMAGES.map((sample) => {
+                const selected = images.some((img) => img.url === sample.url);
+                return (
+                  <button
+                    key={sample.url}
+                    type="button"
+                    onClick={() => handleSelectSample(sample.url, sample.label)}
+                    aria-label={`Use sample photo: ${sample.label}`}
+                    className={`relative aspect-square rounded-md overflow-hidden border-2 transition-transform ${
+                      selected
+                        ? "border-light-primary dark:border-dark-primary scale-[1.03]"
+                        : "border-transparent opacity-80 hover:opacity-100"
+                    }`}
+                  >
+                    <img
+                      src={sample.url}
+                      alt={sample.label}
+                      className="w-full h-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="pt-4 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

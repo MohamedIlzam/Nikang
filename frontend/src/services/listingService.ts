@@ -20,6 +20,10 @@ import type {
 function normalizeApiListing(raw: MarketplaceItem): MarketplaceItem {
   return {
     ...raw,
+    location: {
+      ...raw.location,
+      distanceKm: raw.location?.distanceKm ?? null,
+    },
     privateHandover: raw.privateHandover ?? {
       pickupNotes: "",
       handoverSpot: "",
@@ -55,15 +59,48 @@ export const listingService = {
     return loadMockStore().items.find((item) => item.id === id) ?? null;
   },
 
+  async listMine(): Promise<readonly MarketplaceItem[]> {
+    if (getRuntimeConfig().dataMode === "api") {
+      const items = await apiRequest<readonly MarketplaceItem[]>("/listings/mine");
+      return items.map(normalizeApiListing);
+    }
+    assertMockHealthy();
+    return loadMockStore().items.filter((item) => item.isMine);
+  },
+
   async create(
     input: CreateListingInput,
     actor: UserProfile | null
   ): Promise<MarketplaceItem> {
     if (getRuntimeConfig().dataMode === "api") {
-      return apiRequest<MarketplaceItem>("/listings", {
+      const apiImages = input.images
+        .filter(
+          (img): img is Required<Pick<typeof img, "objectKey" | "contentType" | "sizeBytes">> & typeof img =>
+            Boolean(img.objectKey && img.contentType && img.sizeBytes)
+        )
+        .map((img) => ({
+          objectKey: img.objectKey,
+          alt: img.alt?.trim() || input.title.trim(),
+          contentType: img.contentType,
+          sizeBytes: img.sizeBytes,
+        }));
+
+      const created = await apiRequest<MarketplaceItem>("/listings", {
         method: "POST",
-        body: input,
+        body: {
+          title: input.title.trim(),
+          description: input.description.trim(),
+          category: input.category,
+          condition: input.condition,
+          town: input.town,
+          isUrgent: input.isUrgent,
+          deadlineAt: input.isUrgent ? input.deadlineAt : null,
+          handoverSpot: input.handoverSpot.trim(),
+          pickupNotes: input.pickupNotes.trim(),
+          images: apiImages,
+        },
       });
+      return normalizeApiListing(created);
     }
 
     const nowIso = new Date().toISOString();
@@ -150,5 +187,37 @@ export const listingService = {
       throw new ApiError("Listing not found.", 404, "NOT_FOUND");
     }
     return updated;
+  },
+
+  async update(
+    listingId: string,
+    patch: {
+      readonly title?: string;
+      readonly description?: string;
+      readonly handoverSpot?: string;
+      readonly pickupNotes?: string;
+    }
+  ): Promise<MarketplaceItem> {
+    if (getRuntimeConfig().dataMode === "api") {
+      const updated = await apiRequest<MarketplaceItem>(
+        `/listings/${encodeURIComponent(listingId)}`,
+        {
+          method: "PATCH",
+          body: patch,
+        }
+      );
+      return normalizeApiListing(updated);
+    }
+    throw new ApiError("Listing edit via API requires api mode.", 400, "MOCK_MODE");
+  },
+
+  async remove(listingId: string): Promise<void> {
+    if (getRuntimeConfig().dataMode === "api") {
+      await apiRequest<void>(`/listings/${encodeURIComponent(listingId)}`, {
+        method: "DELETE",
+      });
+      return;
+    }
+    await this.updateStatus(listingId, "REMOVED");
   },
 };

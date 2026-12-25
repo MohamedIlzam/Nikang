@@ -18,6 +18,8 @@ export function SignInModal({ className = "" }: SignInModalProps) {
     signInDemo,
     demoUsers,
     isDemoAuthEnabled,
+    isApiMode,
+    oidcLoginUrl,
     authError,
   } = useAuth();
   const [name, setName] = useState<string>("");
@@ -112,10 +114,29 @@ export function SignInModal({ className = "" }: SignInModalProps) {
       )}
 
       {!isDemoAuthEnabled ? (
-        <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          Demo profile switching is disabled in production builds. Sign-in will
-          redirect to self-hosted WSO2 Identity Server (OIDC) once backend authentication is connected.
-        </div>
+        isApiMode ? (
+          <div className="flex flex-col gap-4">
+            <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              Continue securely through self-hosted WSO2 Identity Server to
+              give away items, send requests, and message neighbours.
+            </p>
+            <a
+              href={oidcLoginUrl}
+              className="h-11 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg inline-flex items-center justify-center gap-2 hover:bg-light-primary-container dark:hover:bg-dark-primary-container dark:hover:text-dark-on-primary-container transition-colors"
+            >
+              <span className="material-symbols-outlined text-[19px]">
+                verified_user
+              </span>
+              <span>Sign in with WSO2 Identity Server</span>
+            </a>
+          </div>
+        ) : (
+          <div className="rounded-lg bg-light-surface-container-low dark:bg-dark-surface-container-low p-4 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            Demo profile switching is disabled in production builds. Sign-in
+            uses self-hosted WSO2 Identity Server (OIDC) when connected to the
+            backend API.
+          </div>
+        )
       ) : (
         <>
           <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant mb-4">

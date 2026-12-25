@@ -52,9 +52,21 @@ export function getRuntimeConfig(): RuntimeConfig {
 export const APP_CONFIG: RuntimeConfig = getRuntimeConfig();
 
 /**
- * Security guard: demo identity switching must NEVER be allowed in production.
- * In production builds, authentication will be delegated exclusively to self-hosted WSO2 Identity Server / Spring Security.
+ * Derives the backend origin (e.g. `http://localhost:8080`) from `apiBaseUrl`
+ * for OAuth2 / OIDC navigation endpoints outside `/api/v1`.
+ */
+export function getBackendOrigin(config: RuntimeConfig = getRuntimeConfig()): string {
+  return config.apiBaseUrl.replace(/\/api\/v\d+\/?$/, "");
+}
+
+/**
+ * Security guard: demo identity switching must NEVER be allowed in production
+ * or when connected to the real backend API (`dataMode === "api"`).
  */
 export function isDemoAuthAllowed(config: RuntimeConfig = getRuntimeConfig()): boolean {
-  return config.appEnv !== "production" && config.demoAuthFlag;
+  return (
+    config.dataMode !== "api" &&
+    config.appEnv !== "production" &&
+    config.demoAuthFlag
+  );
 }

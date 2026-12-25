@@ -5,8 +5,10 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ItemCard } from "@/components/ItemCard";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
+import { useAuth } from "@/context/AuthContext";
 import { useMarketplaceData } from "@/context/MarketplaceDataContext";
 import { usePreferences } from "@/context/PreferencesContext";
+import { listingService } from "@/services/listingService";
 import { formatColomboDate, formatRelativeTime } from "@/lib/date";
 import {
   CONDITION_LABELS,
@@ -17,7 +19,7 @@ import {
   getListingBadgeInfo,
 } from "@/lib/domain/listingTransitions";
 import { validateItemRequestNote } from "@/lib/validation/schemas";
-import type { ListingStatus } from "@/types/marketplace";
+import type { ListingStatus, MarketplaceItem } from "@/types/marketplace";
 
 export interface ItemDetailPageProps {
   readonly params?: Promise<{ id: string }>;
@@ -26,14 +28,17 @@ export interface ItemDetailPageProps {
 export default function ItemDetailPage(_props: ItemDetailPageProps) {
   const params = useParams<{ id: string }>();
   const { copy } = usePreferences();
+  const { currentUser, openSignIn, isApiMode } = useAuth();
   const {
     items,
+    myItems,
     isLoading,
     isSaved,
     toggleSave,
     requestItem,
     hasRequestedItem,
     updateListingStatus,
+    removeListing,
   } = useMarketplaceData();
 
   const [note, setNote] = useState<string>("");
@@ -41,8 +46,13 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
+  const [fetchedItem, setFetchedItem] = useState<MarketplaceItem | null>(null);
+  const [isFetchingDetail, setIsFetchingDetail] = useState<boolean>(false);
 
-  const item = items.find((entry) => entry.id === params.id);
+  const cachedItem =
+    items.find((entry) => entry.id === params.id) ??
+    myItems.find((entry) => entry.id === params.id);
+  const item = fetchedItem?.id === params.id ? fetchedItem : cachedItem;
 
   useEffect(() => {
     setActiveImageIndex(0);
@@ -50,7 +60,27 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
     setSubmitError(null);
   }, [params.id]);
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isApiMode || !params.id) return;
+    let active = true;
+    setIsFetchingDetail(true);
+    listingService
+      .getById(params.id)
+      .then((detail) => {
+        if (active && detail) {
+          setFetchedItem(detail);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setIsFetchingDetail(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isApiMode, params.id, currentUser?.id]);
+
+  if (isLoading || (isFetchingDetail && !item)) {
     return (
       <div className="max-w-6xl mx-auto px-4 md:px-6 py-10 animate-pulse">
         <div className="h-5 w-36 rounded-full bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80 mb-6" />
@@ -111,6 +141,10 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
   async function handleRequestSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!item || isSubmitting || !canRequest) return;
+    if (isApiMode && !currentUser) {
+      openSignIn();
+      return;
+    }
 
     const validationError = validateItemRequestNote(note);
     if (validationError) {
@@ -140,10 +174,27 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
     setSubmitError(null);
     setIsSubmitting(true);
     try {
-      await updateListingStatus(item.id, nextStatus);
+      const updated = await updateListingStatus(item.id, nextStatus);
+      setFetchedItem(updated);
     } catch (error) {
       setSubmitError(
         error instanceof Error ? error.message : "Could not update status."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleRemoveListing() {
+    if (!item || isSubmitting) return;
+    setSubmitError(null);
+    setIsSubmitting(true);
+    try {
+      await removeListing(item.id);
+      setFetchedItem({ ...item, status: "REMOVED" });
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Could not remove listing."
       );
     } finally {
       setIsSubmitting(false);
@@ -285,7 +336,7 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                 </span>
                 <span>
                   {item.location.town}
-                  {item.location.distanceKm !== null && (
+                  {item.location.distanceKm != null && (
                     <>
                       {" · "}
                       <span className="font-mono text-mono-md tabular-nums">
@@ -370,6 +421,16 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                       {LISTING_STATUS_LABELS[status]}
                     </button>
                   ))}
+                  {canTransitionListingStatus(item.status, "REMOVED") && (
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => void handleRemoveListing()}
+                      className="h-9 px-4 rounded-full border border-urgent/40 text-urgent dark:text-dark-secondary font-body text-label-md hover:bg-urgent-container/40"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </div>
             ) : requested ? (

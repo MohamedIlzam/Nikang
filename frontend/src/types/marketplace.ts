@@ -231,6 +231,10 @@ export interface ChatBubble {
 export interface CreateListingImageInput {
   readonly url: string;
   readonly alt?: string;
+  /** Present in API mode after uploading to presigned S3/MinIO URL. */
+  readonly objectKey?: string;
+  readonly contentType?: string;
+  readonly sizeBytes?: number;
 }
 
 export interface CreateListingInput {

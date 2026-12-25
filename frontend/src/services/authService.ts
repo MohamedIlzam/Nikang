@@ -1,4 +1,8 @@
-import { getRuntimeConfig, isDemoAuthAllowed } from "@/config/env";
+import {
+  getBackendOrigin,
+  getRuntimeConfig,
+  isDemoAuthAllowed,
+} from "@/config/env";
 import { DEMO_USERS } from "@/data/mockData";
 import { ApiError, apiRequest } from "@/lib/api/httpClient";
 import type { UserProfile } from "@/types/marketplace";
@@ -21,6 +25,28 @@ function canUseStorage(): boolean {
 export const authService = {
   getAvailableDemoUsers(): readonly UserProfile[] {
     return isDemoAuthAllowed() ? DEMO_USERS : [];
+  },
+
+  getOidcLoginUrl(): string {
+    return `${getBackendOrigin()}/oauth2/authorization/wso2is`;
+  },
+
+  async updateProfile(patch: {
+    readonly name?: string;
+    readonly town?: string;
+    readonly role?: string;
+  }): Promise<UserProfile> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<UserProfile>("/users/me", {
+        method: "PATCH",
+        body: patch,
+      });
+    }
+    throw new ApiError(
+      "Profile editing via API is only available in api mode.",
+      400,
+      "MOCK_MODE"
+    );
   },
 
   async getCurrentSession(): Promise<UserProfile | null> {

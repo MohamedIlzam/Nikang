@@ -7,8 +7,9 @@ import { ItemCard } from "@/components/ItemCard";
 import { ErrorBanner } from "@/components/shared/ErrorBanner";
 import { useAuth } from "@/context/AuthContext";
 import { useMarketplaceData } from "@/context/MarketplaceDataContext";
+import { listingService } from "@/services/listingService";
 import { formatRelativeTime } from "@/lib/date";
-import type { ActivityTab } from "@/types/marketplace";
+import type { ActivityTab, MarketplaceItem } from "@/types/marketplace";
 
 export interface ActivityPageProps {
   readonly searchParams?: Promise<Record<string, string | string[] | undefined>>;
@@ -18,14 +19,28 @@ function ActivityContent() {
   const searchParams = useSearchParams();
   const {
     items,
+    myItems,
     savedIds,
     requestedItems,
+    receivedRequests,
+    reservations,
     offers,
+    messages,
     unreadMessageCount,
+    withdrawRequest,
+    acceptRequest,
+    declineRequest,
+    cancelReservation,
+    confirmCollection,
     error,
     reloadData,
   } = useMarketplaceData();
-  const { currentUser, openSignIn, signOutDemo } = useAuth();
+  const { currentUser, openSignIn, signOutDemo, isApiMode } = useAuth();
+  const [actionBusyId, setActionBusyId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [resolvedListings, setResolvedListings] = useState<
+    Readonly<Record<string, MarketplaceItem>>
+  >({});
 
   const [activeTab, setActiveTab] = useState<ActivityTab>("saved");
 
@@ -37,7 +52,80 @@ function ActivityContent() {
   }, [searchParams]);
 
   const savedItems = items.filter((item) => savedIds.includes(item.id));
-  const myGiveaways = items.filter((item) => item.isMine);
+  const myGiveaways =
+    myItems.length > 0 ? myItems : items.filter((item) => item.isMine);
+
+  // Hydrate listings referenced by requests/reservations/bookmarks that are no
+  // longer returned by public GET /listings (e.g. RESERVED or COLLECTED).
+  useEffect(() => {
+    if (!isApiMode) return;
+    const knownIds = new Set([
+      ...items.map((i) => i.id),
+      ...myGiveaways.map((i) => i.id),
+      ...Object.keys(resolvedListings),
+    ]);
+    const missingIds = [
+      ...new Set([
+        ...requestedItems.map((r) => r.itemId),
+        ...receivedRequests.map((r) => r.itemId),
+        ...reservations.map((r) => r.listingId),
+        ...savedIds,
+      ]),
+    ].filter((id) => !knownIds.has(id));
+
+    if (missingIds.length === 0) return;
+    let active = true;
+    Promise.all(
+      missingIds.map((id) => listingService.getById(id).catch(() => null))
+    ).then((results) => {
+      if (!active) return;
+      const updates: Record<string, MarketplaceItem> = {};
+      for (const detail of results) {
+        if (detail) {
+          updates[detail.id] = detail;
+        }
+      }
+      if (Object.keys(updates).length > 0) {
+        setResolvedListings((prev) => ({ ...prev, ...updates }));
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    isApiMode,
+    items,
+    myGiveaways,
+    requestedItems,
+    receivedRequests,
+    reservations,
+    savedIds,
+    resolvedListings,
+  ]);
+
+  function findListingTitle(listingId: string, fallback: string): string {
+    return (
+      myGiveaways.find((i) => i.id === listingId)?.title ??
+      items.find((i) => i.id === listingId)?.title ??
+      resolvedListings[listingId]?.title ??
+      messages.find((m) => m.listingId === listingId)?.itemTitle ??
+      fallback
+    );
+  }
+
+  async function runAction(id: string, fn: () => Promise<void>) {
+    setActionError(null);
+    setActionBusyId(id);
+    try {
+      await fn();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Action failed. Please try again."
+      );
+    } finally {
+      setActionBusyId(null);
+    }
+  }
 
   const tabs: readonly {
     readonly id: ActivityTab;
@@ -55,7 +143,11 @@ function ActivityContent() {
       id: "requests",
       label: "Requests & Offers",
       icon: "handshake",
-      count: requestedItems.length + offers.length,
+      count:
+        requestedItems.length +
+        receivedRequests.length +
+        reservations.length +
+        offers.length,
     },
     {
       id: "giveaways",
@@ -112,15 +204,15 @@ function ActivityContent() {
               onClick={openSignIn}
               className="h-10 px-5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg"
             >
-              Switch demo profile
+              {isApiMode ? "Sign in" : "Switch demo profile"}
             </button>
           )}
         </div>
       </div>
 
-      {error && (
+      {(error || actionError) && (
         <ErrorBanner
-          message={error}
+          message={actionError ?? error ?? ""}
           onRetry={() => void reloadData()}
           className="mb-6"
         />
@@ -181,6 +273,116 @@ function ActivityContent() {
 
       {activeTab === "requests" && (
         <section className="flex flex-col gap-6">
+          {receivedRequests.length > 0 && (
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mb-3">
+                Requests received on your giveaways
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {receivedRequests.map((req) => (
+                    <div
+                      key={req.id}
+                      className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-2"
+                    >
+                      <span className="font-body text-label-md text-light-primary dark:text-dark-primary">
+                        {req.status} · {formatRelativeTime(req.createdAt)}
+                      </span>
+                      <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                        {findListingTitle(req.itemId, "Free item")}
+                      </h3>
+                      {req.note && (
+                        <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          “{req.note}”
+                        </p>
+                      )}
+                      {req.status === "PENDING" && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={actionBusyId === req.id}
+                            onClick={() =>
+                              void runAction(req.id, () => acceptRequest(req.id))
+                            }
+                            className="h-9 px-4 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-md disabled:opacity-60"
+                          >
+                            Accept & Reserve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === req.id}
+                            onClick={() =>
+                              void runAction(req.id, () => declineRequest(req.id))
+                            }
+                            className="h-9 px-4 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md disabled:opacity-60"
+                          >
+                            Decline
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {reservations.length > 0 && (
+            <div>
+              <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mb-3">
+                Reservations
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {reservations.map((res) => {
+                  const isGiver = currentUser?.id === res.giverId;
+                  const isActive =
+                    res.status === "PENDING" || res.status === "CONFIRMED";
+                  return (
+                    <div
+                      key={res.id}
+                      className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-2"
+                    >
+                      <span className="font-body text-label-md text-success dark:text-dark-primary">
+                        {res.status} · {formatRelativeTime(res.createdAt)}
+                      </span>
+                      <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
+                        {findListingTitle(res.listingId, "Reserved item")}
+                      </h3>
+                      {isActive && (
+                        <div className="flex items-center gap-2 pt-1">
+                          {isGiver && res.status === "CONFIRMED" && (
+                            <button
+                              type="button"
+                              disabled={actionBusyId === res.id}
+                              onClick={() =>
+                                void runAction(res.id, () =>
+                                  confirmCollection(res.id)
+                                )
+                              }
+                              className="h-9 px-4 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-md disabled:opacity-60"
+                            >
+                              Confirm Collected
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={actionBusyId === res.id}
+                            onClick={() =>
+                              void runAction(res.id, () =>
+                                cancelReservation(res.id)
+                              )
+                            }
+                            className="h-9 px-4 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-label-md disabled:opacity-60"
+                          >
+                            Cancel Reservation
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface mb-3">
               Items you requested
@@ -195,9 +397,7 @@ function ActivityContent() {
               />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {requestedItems.map((req) => {
-                  const target = items.find((i) => i.id === req.itemId);
-                  return (
+                {requestedItems.map((req) => (
                     <div
                       key={req.id}
                       className="rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant p-4 flex flex-col gap-1.5"
@@ -206,24 +406,37 @@ function ActivityContent() {
                         {req.status} · {formatRelativeTime(req.createdAt)}
                       </span>
                       <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                        {target?.title ?? "Free item"}
+                        {findListingTitle(req.itemId, "Free item")}
                       </h3>
                       {req.note && (
                         <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
                           “{req.note}”
                         </p>
                       )}
-                      {target && (
+                      <div className="flex items-center gap-3 mt-1">
                         <Link
-                          href={`/items/${target.id}`}
-                          className="font-body text-label-md text-light-primary dark:text-dark-primary hover:underline mt-1"
+                          href={`/items/${req.itemId}`}
+                          className="font-body text-label-md text-light-primary dark:text-dark-primary hover:underline"
                         >
                           View listing
                         </Link>
-                      )}
+                        {isApiMode && req.status === "PENDING" && (
+                          <button
+                            type="button"
+                            disabled={actionBusyId === req.id}
+                            onClick={() =>
+                              void runAction(req.id, () =>
+                                withdrawRequest(req.id)
+                              )
+                            }
+                            className="font-body text-label-md text-urgent dark:text-dark-secondary hover:underline disabled:opacity-60"
+                          >
+                            Withdraw
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  );
-                })}
+                ))}
               </div>
             )}
           </div>

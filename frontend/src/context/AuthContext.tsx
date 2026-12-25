@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { isDemoAuthAllowed } from "@/config/env";
+import { getRuntimeConfig, isDemoAuthAllowed } from "@/config/env";
 import { authService } from "@/services/authService";
 import type { UserProfile } from "@/types/marketplace";
 
@@ -17,6 +17,8 @@ export interface AuthContextValue {
   readonly currentUser: UserProfile | null;
   readonly demoUsers: readonly UserProfile[];
   readonly isDemoAuthEnabled: boolean;
+  readonly isApiMode: boolean;
+  readonly oidcLoginUrl: string;
   readonly signInOpen: boolean;
   readonly authError: string | null;
   readonly openSignIn: () => void;
@@ -24,6 +26,11 @@ export interface AuthContextValue {
   readonly clearAuthError: () => void;
   readonly signInDemo: (user: UserProfile) => Promise<void>;
   readonly signOutDemo: () => Promise<void>;
+  readonly updateProfile: (patch: {
+    readonly name?: string;
+    readonly town?: string;
+    readonly role?: string;
+  }) => Promise<UserProfile>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -38,7 +45,9 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
   const [signInOpen, setSignInOpen] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const isApiMode = getRuntimeConfig().dataMode === "api";
   const isDemoAuthEnabled = isDemoAuthAllowed();
+  const oidcLoginUrl = useMemo(() => authService.getOidcLoginUrl(), []);
   const demoUsers = useMemo(() => authService.getAvailableDemoUsers(), []);
 
   useEffect(() => {
@@ -103,11 +112,27 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
     }
   }, []);
 
+  const updateProfile = useCallback(
+    async (patch: {
+      readonly name?: string;
+      readonly town?: string;
+      readonly role?: string;
+    }) => {
+      setAuthError(null);
+      const updated = await authService.updateProfile(patch);
+      setCurrentUser(updated);
+      return updated;
+    },
+    []
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       currentUser,
       demoUsers,
       isDemoAuthEnabled,
+      isApiMode,
+      oidcLoginUrl,
       signInOpen,
       authError,
       openSignIn,
@@ -115,11 +140,14 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       clearAuthError,
       signInDemo,
       signOutDemo,
+      updateProfile,
     }),
     [
       currentUser,
       demoUsers,
       isDemoAuthEnabled,
+      isApiMode,
+      oidcLoginUrl,
       signInOpen,
       authError,
       openSignIn,
@@ -127,6 +155,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       clearAuthError,
       signInDemo,
       signOutDemo,
+      updateProfile,
     ]
   );
 

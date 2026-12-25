@@ -38,6 +38,38 @@ export const requestService = {
     return loadMockStore().requestedItems;
   },
 
+  async listReceivedRequests(): Promise<readonly ItemRequestSubmission[]> {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest<readonly ItemRequestSubmission[]>("/requests/received");
+    }
+    return [];
+  },
+
+  async listReservations(): Promise<
+    readonly {
+      readonly id: string;
+      readonly listingId: string;
+      readonly requestId: string;
+      readonly requesterId: string;
+      readonly giverId: string;
+      readonly status: string;
+      readonly createdAt: string;
+      readonly updatedAt: string;
+    }[]
+  > {
+    if (getRuntimeConfig().dataMode === "api") {
+      return apiRequest("/reservations/mine");
+    }
+    return [];
+  },
+
+  async withdrawRequest(requestId: string): Promise<ItemRequestSubmission> {
+    return apiRequest<ItemRequestSubmission>(
+      `/requests/${encodeURIComponent(requestId)}/withdraw`,
+      { method: "POST" }
+    );
+  },
+
   async listOffers(): Promise<readonly OfferSubmission[]> {
     if (getRuntimeConfig().dataMode === "api") {
       return apiRequest<readonly OfferSubmission[]>("/offers/mine");
@@ -59,7 +91,21 @@ export const requestService = {
           body: { note: note.trim() },
         }
       );
-      return { submission, message: null, bubble: null };
+      let message: ActivityMessage | null = null;
+      try {
+        message = await apiRequest<ActivityMessage>("/conversations", {
+          method: "POST",
+          body: {
+            listingId: itemId,
+            initialMessage:
+              note.trim() ||
+              "Hi! I would love to collect this free item if it is still available.",
+          },
+        });
+      } catch {
+        // Request succeeded even if opening conversation fails.
+      }
+      return { submission, message, bubble: null };
     }
 
     const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
@@ -158,7 +204,19 @@ export const requestService = {
           body: input,
         }
       );
-      return { offer, message: null, bubble: null };
+      let message: ActivityMessage | null = null;
+      try {
+        message = await apiRequest<ActivityMessage>("/conversations", {
+          method: "POST",
+          body: {
+            wantedRequestId: request.id,
+            initialMessage: `Offered: ${input.itemSummary.trim()} (${input.availability.trim()})`,
+          },
+        });
+      } catch {
+        // Offer succeeded even if opening conversation fails.
+      }
+      return { offer, message, bubble: null };
     }
 
     const actorId = actor?.id ?? GUEST_PARTICIPANT_ID;
