@@ -2,7 +2,10 @@
 language: "en-US"
 
 reviews:
-  profile: "chill"
+  # Temporarily elevated to "assertive" for the initial full-stack foundation PR (PR #1)
+  # to catch concurrency, privacy, media, and API contract issues early.
+  # Consider returning to "chill" after PR #1 merges for routine incremental PRs.
+  profile: "assertive"
   request_changes_workflow: false
   high_level_summary: true
   poem: false
@@ -28,6 +31,8 @@ reviews:
     - "!**/out/**"
     - "!**/coverage/**"
     - "!**/target/**"
+    - "!**/test-results/**"
+    - "!**/playwright-report/**"
     - "!frontend/package-lock.json"
     - "!.stitch/**"
 
@@ -35,39 +40,85 @@ reviews:
     - path: "frontend/src/**/*.{ts,tsx}"
       instructions: |
         - Enforce strict TypeScript (flag `any`, unsafe assertions, and unvalidated external data).
-        - Review React and Next.js App Router boundaries (`"use client"` only where needed, hydration safety, cleanup of effects/listeners, avoiding unnecessary re-renders and stale closures).
-        - Check accessibility (semantic HTML, keyboard navigation, focus management, ARIA labels, contrast, reduced-motion respect, mobile touch targets >= 44px).
-        - Check responsiveness across mobile (320px–390px) and desktop viewports, preserving light and dark mode tokens (avoid hardcoded hex colors).
-        - Prioritize SOLID, clean code, clear cohesion, and real bugs over cosmetic formatting or unnecessary abstractions.
-        - Never allow demo authentication bypasses in production (`isDemoAuthAllowed()` must return false when `appEnv === "production"`).
+        - Preserve React/Next.js App Router boundaries (`"use client"` only where needed, hydration safety, effect/SSE listener cleanup, no stale closures).
+        - Keep API mode strict: never silently fall back to mock data when `dataMode === "api"`, and never allow demo auth when `appEnv === "production"`.
+        - Verify active request status checks match backend `ACTIVE_REQUEST_STATUSES` (`PENDING` | `ACCEPTED`) so declined/withdrawn requests can be re-submitted.
+        - Check search, filter, sort, and pagination pass all parameters to backend endpoints in API mode (avoid client-only filtering of a single page).
+        - Check accessibility (keyboard nav, focus management, ARIA labels, contrast, reduced motion, mobile touch targets >= 44px) and light/dark tokens (no hardcoded hex colors).
+        - Verify null/optional API fields omitted by Jackson (`non_null`, e.g. `distanceKm`) are guarded safely.
 
     - path: "frontend/src/i18n/**"
       instructions: |
         - Verify identical translation keys across English (`en`), Sinhala (`si`), and Tamil (`ta`).
-        - Ensure translated labels are never used as domain/database identifiers.
-        - Flag overly long strings that might overflow mobile navigation or compact cards.
+        - Ensure translated labels are never used as domain or database identifiers.
+        - Flag overly long strings that could overflow mobile navigation or compact cards.
 
     - path: "frontend/src/__tests__/**"
       instructions: |
-        - Focus on deterministic behavior tests covering edge cases, validation boundaries, state transitions, and persistence failures.
+        - Focus on deterministic behavior tests for validation boundaries, state transitions, API contract mapping, and mock persistence failures.
         - Avoid brittle implementation-detail assertions.
 
-    - path: "backend/**"
+    - path: "tests/**"
       instructions: |
-        - Enforce Java 21, Spring Boot, and Spring Modulith module boundaries (no cross-module direct repository access).
-        - Review Spring Security authorization checks (ownership, participant scoping, private handover field protection, read-only server-controlled verification flags).
-        - Check PostgreSQL/PostGIS query safety (parameterized queries, spatial indexing) and Flyway migration safety (backward compatibility, idempotent intent, never modify already-released migrations).
-        - Verify database transaction boundaries and concurrency safety for reservation state transitions (single-active reservation per listing).
-        - Check REST API contracts, validation annotations, and consistent error envelopes matching `docs/api/api-contracts.md`.
+        - Verify Playwright E2E tests exercise the real running stack (WSO2 IS, backend API, PostgreSQL/PostGIS, MinIO) without mocking failed integrations.
+        - Flag hardcoded credentials or secrets; require environment variables for test accounts.
+        - Check assertions cover core invariants (staging privacy, handover gating, SSE delivery/reconnect, request lifecycle, Tamil/Sinhala overflow).
+
+    - path: "backend/src/main/java/**"
+      instructions: |
+        - Enforce Java 21, Spring Boot, and Spring Modulith boundaries (see `docs/architecture/module-boundaries.md`): no cross-module repository access; use narrow service facades (`UserService`, `LocationService`, `ListingService`, `WantedService`, `MediaService`).
+        - Enforce zero-cost marketplace rules: reject any price, payment, bidding, deposit, or barter logic.
+        - Verify authorization & privacy: ownership checks, participant scoping, server-controlled `isVerified`, and `privateHandover` omitted from public DTOs and revoked on cancellation.
+        - Enforce listing expiration (`deadlineAt <= now`) in `AVAILABLE` search and block requests/acceptances (`409 LISTING_EXPIRED`).
+        - Check reservation concurrency: lock listing (`findEntityForUpdate`) inside transactions and preserve single-active reservation invariants and `ListingLifecycle` transitions.
+        - Check REST contracts, Bean Validation, pagination (`PageResponse`), and error envelopes matching `docs/api/api-contracts.md`.
+
+    - path: "backend/src/main/java/lk/nikang/media/**"
+      instructions: |
+        - Ensure raw uploads stay in private `staging/` and only `ImageSanitizer`-validated, metadata-stripped objects move to public-read `published/` with `validated = true`.
+        - Verify pre-decode dimension/pixel-bomb limits, ownership checks, and idempotent promotion.
+        - Confirm orphan deletion runs after commit and only when `countImageReferences == 0`.
+        - Reject any arbitrary client-provided storage URLs as validated listing media.
+
+    - path: "backend/src/main/java/lk/nikang/messaging/**"
+      instructions: |
+        - Verify canonical `participant_pair_key` idempotent conversation reuse and concurrency-safe handling of unique index violations (`uq_conv_listing_pair`, `uq_conv_wanted_pair`).
+        - Confirm SSE events are dispatched strictly via `@TransactionalEventListener(phase = AFTER_COMMIT)` (no `fallbackExecution = true`) so rolled-back transactions emit zero events.
+        - Check participant-scoped delivery and periodic heartbeat pruning of disconnected emitters.
+
+    - path: "backend/src/main/resources/db/migration/**"
+      instructions: |
+        - Never modify already-released Flyway migrations; always add a new versioned migration.
+        - Ensure backward compatibility, non-destructive handling of existing rows (e.g. partial unique indexes / nullable backfill), UTC timestamps, and PostGIS spatial indexes where queried.
+        - Avoid hardcoding production credentials or real personal data in migrations or seed files.
 
     - path: "infrastructure/**"
       instructions: |
-        - Check Docker and Docker Compose hardening (no hardcoded secrets, non-root runtime users where practical, pinned major versions, health checks).
-        - Flag any committed keystores, certificates, or populated environment files.
+        - Verify container images use pinned versions or immutable SHA-256 digests (avoid mutable `:latest`).
+        - Check MinIO bucket policy keeps root/`staging/` private (`none`) and exposes `published/` only.
+        - Confirm health checks, persistent volumes, configurable ports via `.env`, and zero committed secrets, `.env*`, keystores (`.jks`), or certificates (`.crt`).
+
+    - path: "scripts/**"
+      instructions: |
+        - Verify PowerShell scripts are Windows PowerShell 5.1 compatible, read port overrides from `infrastructure/.env` when present, never print secret values, and preserve persistent Docker volumes on stop.
 
     - path: ".github/**"
       instructions: |
-        - Verify minimal GitHub Actions `permissions`, safe `pull_request_target` usage (never checking out untrusted contributor code in privileged jobs), timeouts, concurrency controls, and pinned action major versions.
+        - Verify minimal GitHub Actions `permissions`, safe `pull_request_target` usage, timeouts, concurrency controls, and pinned action major versions.
+        - Ensure Backend CI executes Testcontainers integration tests with zero unexpected skips (`DOCKER_API_VERSION` compatibility with Docker Engine 29+).
+
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "docs/architecture/business-invariants.md"
+      - "docs/architecture/state-transitions.md"
+      - files: "docs/architecture/module-boundaries.md"
+        applyTo: "backend/**"
+      - files: "docs/api/api-contracts.md"
+        applyTo: "backend/**,frontend/src/services/**"
+      - files: "docs/testing/critical-user-journeys.md"
+        applyTo: "tests/**,frontend/src/__tests__/**,backend/src/test/**"
 
 chat:
   auto_reply: true
