@@ -82,10 +82,11 @@ Enable manually under **Repository → Settings**:
 
 - **Code security & analysis:**
   - [x] Secret scanning & Push protection *(already enabled)*
-  - [ ] Enable **Dependabot alerts**
-  - [ ] Enable **Dependabot security updates**
-  - [ ] Enable **CodeQL default setup** for **Java**, **JavaScript/TypeScript**, and **GitHub Actions** (do **not** also add a manual CodeQL workflow)
-  - [ ] Optional: Enable **Secret scanning non-provider patterns** and **validity checks** (if available on your plan)
+  - [ ] Enable **Dependency graph** *(required by `Dependency Review` workflow job — currently returns `403 Forbidden` / SBOM `404`)*
+  - [ ] Enable **Dependabot alerts** *(currently `404` / disabled)*
+  - [ ] Enable **Dependabot security updates** *(currently `disabled`)*
+  - [ ] Enable **CodeQL default setup** for **Java**, **JavaScript/TypeScript**, and **GitHub Actions** (do **not** also add a manual CodeQL workflow; currently `not-configured`)
+  - [ ] Optional: Enable **Secret scanning non-provider patterns** and **validity checks** (currently `disabled`, if available on your plan)
 - **Branches / Rulesets (`main`):**
   - Require pull requests before merging, block force pushes, and mark these status checks as required:
     - `Compile, Modulith & Integration Tests`
