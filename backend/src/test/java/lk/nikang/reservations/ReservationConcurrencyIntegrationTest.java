@@ -195,16 +195,17 @@ class ReservationConcurrencyIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.privateHandover").doesNotExist());
 
-            // Cancel winning reservation -> listing returns to AVAILABLE
+            // Cancel winning reservation -> listing returns to AVAILABLE and privateHandover is revoked again
             mockMvc.perform(post("/api/v1/reservations/{id}/cancel", winner.id())
                     .with(ownerLogin)
                     .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
 
-            mockMvc.perform(get("/api/v1/listings/{id}", listingId))
+            mockMvc.perform(get("/api/v1/listings/{id}", listingId).with(winnerLogin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("AVAILABLE"));
+                .andExpect(jsonPath("$.status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.privateHandover").doesNotExist());
 
             // Re-accept remaining pending request and confirm collection
             MvcResult secondAccept = mockMvc.perform(post("/api/v1/requests/{id}/accept", remainingReqId)

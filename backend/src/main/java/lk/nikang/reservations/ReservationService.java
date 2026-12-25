@@ -1,5 +1,6 @@
 package lk.nikang.reservations;
 
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -62,6 +63,12 @@ public class ReservationService {
             throw new ConflictException(
                 "LISTING_UNAVAILABLE",
                 "This listing is no longer available for requests."
+            );
+        }
+        if (listing.isExpired(Instant.now())) {
+            throw new ConflictException(
+                "LISTING_EXPIRED",
+                "This listing has expired and can no longer be requested."
             );
         }
         if (itemRequestRepository.existsByListingIdAndRequesterIdAndStatusIn(
@@ -146,6 +153,12 @@ public class ReservationService {
             throw new ConflictException(
                 "LISTING_NOT_AVAILABLE",
                 "This listing is not available to reserve."
+            );
+        }
+        if (listing.isExpired(Instant.now())) {
+            throw new ConflictException(
+                "LISTING_EXPIRED",
+                "This listing has expired and cannot be reserved."
             );
         }
         if (request.getStatus() != ItemRequestStatus.PENDING) {
