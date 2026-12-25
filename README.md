@@ -75,12 +75,13 @@ nikang/
 ### Start Local Infrastructure
 
 ```powershell
-cd infrastructure
-Copy-Item .env.example .env
-docker compose up -d
-# Optional: also start self-hosted WSO2 Identity Server 7.0
-docker compose --profile identity up -d
+.\scripts\dev-up.ps1                  # PostGIS + MinIO (drop-in pgsty/minio)
+.\scripts\dev-up.ps1 -WithIdentity    # Include self-hosted WSO2 Identity Server 7.0
+.\scripts\dev-health.ps1              # Check health of all local services
+.\scripts\dev-down.ps1                # Stop containers without deleting volumes
 ```
+
+(Manual Compose equivalent: `cd infrastructure; Copy-Item .env.example .env; docker compose --profile identity up -d`.)
 
 ### Run the Backend
 
@@ -121,6 +122,10 @@ npm test               # Vitest unit & domain regression suite
 npm run test:coverage  # Vitest suite with v8 coverage report (frontend/coverage/)
 npm run build          # Production Next.js build
 ```
+
+### End-to-End & Responsive Tests
+
+See [`tests/README.md`](tests/README.md) for running the Playwright suite (`npm run test:responsive` and the 2-user live `npm run test:journey`).
 
 ### Troubleshooting
 
