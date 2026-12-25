@@ -2,6 +2,7 @@ package lk.nikang.listings;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,8 +12,8 @@ import lk.nikang.categories.CategoryService;
 import lk.nikang.locations.LocationService;
 import lk.nikang.locations.TownEntity;
 import lk.nikang.locations.TownRepository;
-import lk.nikang.media.ImageSanitizer;
 import lk.nikang.media.MediaService;
+import lk.nikang.media.PublishedMedia;
 import lk.nikang.shared.api.PageResponse;
 import lk.nikang.shared.exception.BadRequestException;
 import lk.nikang.shared.exception.ForbiddenOperationException;
@@ -23,6 +24,8 @@ import lk.nikang.users.UserService;
 import org.locationtech.jts.geom.Point;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class ListingService {
@@ -194,11 +197,23 @@ public class ListingService {
         if (request.pickupNotes() != null) {
             entity.setPickupNotes(trimToEmpty(request.pickupNotes()));
         }
+        List<String> orphanedKeys = List.of();
         if (request.images() != null) {
-            entity.replaceImages(buildImages(request.images(), currentUser.id()));
+            Set<String> previousKeys = entity.getImages().stream()
+                .map(ListingImageEntity::getObjectKey)
+                .collect(Collectors.toSet());
+            List<ListingImageEntity> nextImages = buildImages(request.images(), currentUser.id());
+            Set<String> nextKeys = nextImages.stream()
+                .map(ListingImageEntity::getObjectKey)
+                .collect(Collectors.toSet());
+            Set<String> removed = new HashSet<>(previousKeys);
+            removed.removeAll(nextKeys);
+            orphanedKeys = new ArrayList<>(removed);
+            entity.replaceImages(nextImages);
         }
 
         ListingEntity saved = listingRepository.saveAndFlush(entity);
+        scheduleOrphanCleanupAfterCommit(orphanedKeys);
         TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
         PublicUserSummary giver = userService.requireSummary(currentUser.id());
         return toResponse(saved, town, giver, true, true);
@@ -220,8 +235,12 @@ public class ListingService {
     public void remove(AuthenticatedUser currentUser, UUID listingId) {
         ListingEntity entity = requireOwnedListing(listingId, currentUser);
         ListingLifecycle.assertTransition(entity.getStatus(), ListingStatus.REMOVED);
+        List<String> keysToCheck = entity.getImages().stream()
+            .map(ListingImageEntity::getObjectKey)
+            .toList();
         entity.setStatus(ListingStatus.REMOVED);
         listingRepository.saveAndFlush(entity);
+        scheduleOrphanCleanupAfterCommit(keysToCheck);
     }
 
     private ListingEntity requireListing(UUID listingId) {
@@ -247,27 +266,49 @@ public class ListingService {
         List<ListingImageEntity> entities = new ArrayList<>(requests.size());
         for (int i = 0; i < requests.size(); i++) {
             CreateListingImageRequest req = requests.get(i);
-            String objectKey = req.objectKey().trim();
-            if (!mediaService.isValidObjectKeyForUser(objectKey, userId)) {
-                throw new BadRequestException(
-                    "INVALID_IMAGE_KEY",
-                    "Image object key is invalid or does not belong to the current user."
-                );
-            }
-            String contentType = req.contentType().trim().toLowerCase();
-            ImageSanitizer.validateMetadata(contentType, req.sizeBytes(), ImageSanitizer.MAX_FILE_SIZE_BYTES);
-            String publicUrl = mediaService.buildPublicUrl(objectKey);
+            PublishedMedia published = mediaService.publishStagedImage(
+                req.objectKey(),
+                userId,
+                req.contentType(),
+                req.sizeBytes()
+            );
             entities.add(new ListingImageEntity(
-                objectKey,
-                publicUrl,
+                published.objectKey(),
+                published.publicUrl(),
                 trimToEmpty(req.alt()),
-                contentType,
-                req.sizeBytes(),
+                published.contentType(),
+                published.sizeBytes(),
                 (short) i,
-                false
+                true
             ));
         }
         return entities;
+    }
+
+    private void scheduleOrphanCleanupAfterCommit(List<String> candidateKeys) {
+        if (candidateKeys == null || candidateKeys.isEmpty()) {
+            return;
+        }
+        List<String> unreferenced = candidateKeys.stream()
+            .filter(key -> listingRepository.countImageReferences(key) == 0)
+            .toList();
+        if (unreferenced.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    for (String key : unreferenced) {
+                        mediaService.deleteObjectQuietly(key);
+                    }
+                }
+            });
+        } else {
+            for (String key : unreferenced) {
+                mediaService.deleteObjectQuietly(key);
+            }
+        }
     }
 
     private void validateDeadline(boolean isUrgent, Instant deadlineAt) {

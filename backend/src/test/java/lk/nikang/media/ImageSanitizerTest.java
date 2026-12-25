@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import javax.imageio.ImageIO;
 import lk.nikang.shared.exception.BadRequestException;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,16 @@ class ImageSanitizerTest {
         assertThatThrownBy(() -> ImageSanitizer.validateMetadata("image/png", ImageSanitizer.MAX_FILE_SIZE_BYTES + 1, ImageSanitizer.MAX_FILE_SIZE_BYTES))
             .isInstanceOf(BadRequestException.class)
             .hasMessageContaining("size");
+    }
+
+    @Test
+    void rejectsOversizedPngDimensionsBeforeDecodingPixels() throws IOException {
+        byte[] pngBytes = createImageBytes("png");
+        // Tamper IHDR width (bytes 16..19) to 7000 px (> MAX_DIMENSION_PX 6000) without allocating huge bitmap
+        ByteBuffer.wrap(pngBytes).putInt(16, 7000);
+        assertThatThrownBy(() -> ImageSanitizer.stripMetadata(pngBytes, "image/png"))
+            .isInstanceOf(BadRequestException.class)
+            .hasMessageContaining("dimensions");
     }
 
     private byte[] createImageBytes(String format) throws IOException {

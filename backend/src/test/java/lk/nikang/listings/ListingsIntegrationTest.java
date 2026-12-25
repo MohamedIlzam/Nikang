@@ -12,14 +12,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import javax.imageio.ImageIO;
+import lk.nikang.media.InMemoryMediaStoreTestConfig;
+import lk.nikang.media.MediaObjectStore;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -29,6 +37,7 @@ import org.testcontainers.utility.DockerImageName;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(InMemoryMediaStoreTestConfig.class)
 @Testcontainers(disabledWithoutDocker = true)
 class ListingsIntegrationTest {
 
@@ -44,6 +53,12 @@ class ListingsIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private MediaObjectStore mediaObjectStore;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void supportsCrudSpatialSearchPrivacyAndLifecycleGuards() throws Exception {
@@ -71,7 +86,43 @@ class ListingsIntegrationTest {
 
         String objectKey = objectMapper.readTree(presignResult.getResponse().getContentAsString())
             .get("objectKey").asText();
-        assertThat(objectKey).startsWith("listings/").endsWith(".jpg");
+        assertThat(objectKey).startsWith("staging/").endsWith(".jpg");
+
+        // Upload real JPEG bytes to staging storage
+        BufferedImage img = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream jpegOut = new ByteArrayOutputStream();
+        ImageIO.write(img, "jpg", jpegOut);
+        byte[] validJpeg = jpegOut.toByteArray();
+        mediaObjectStore.putObject(objectKey, validJpeg, "image/jpeg");
+
+        // Spoofed staging upload fails magic-byte check before publication
+        MvcResult spoofPresign = mockMvc.perform(post("/api/v1/media/presign")
+                .with(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"contentType\":\"image/png\",\"sizeBytes\":64,\"filename\":\"fake.png\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
+        String fakeKey = objectMapper.readTree(spoofPresign.getResponse().getContentAsString())
+            .get("objectKey").asText();
+        mediaObjectStore.putObject(fakeKey, "not-a-real-png-payload".getBytes(StandardCharsets.UTF_8), "image/png");
+        mockMvc.perform(post("/api/v1/listings")
+                .with(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Spoofed Image Listing",
+                      "description": "Trying to publish a fake PNG file disguised as an image.",
+                      "category": "books",
+                      "condition": "GOOD",
+                      "town": "Colombo",
+                      "isUrgent": false,
+                      "images": [{"objectKey": "%s", "alt": "Fake", "contentType": "image/png", "sizeBytes": 64}]
+                    }
+                    """.formatted(fakeKey)))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("IMAGE_CONTENT_MISMATCH"));
 
         // Urgent listing without deadline is rejected
         mockMvc.perform(post("/api/v1/listings")
@@ -154,6 +205,22 @@ class ListingsIntegrationTest {
 
         String kandyListingId = objectMapper.readTree(createKandy.getResponse().getContentAsString())
             .get("id").asText();
+
+        // Confirm staging object was moved to published/ and marked validated=true
+        Boolean imageValidated = jdbcTemplate.queryForObject(
+            "SELECT validated FROM listing_images WHERE listing_id = ?::uuid LIMIT 1",
+            Boolean.class,
+            kandyListingId
+        );
+        String storedKey = jdbcTemplate.queryForObject(
+            "SELECT object_key FROM listing_images WHERE listing_id = ?::uuid LIMIT 1",
+            String.class,
+            kandyListingId
+        );
+        assertThat(imageValidated).isTrue();
+        assertThat(storedKey).startsWith("published/").endsWith(".jpg");
+        assertThat(mediaObjectStore.exists(objectKey)).isFalse();
+        assertThat(mediaObjectStore.exists(storedKey)).isTrue();
 
         // Create second listing in Jaffna
         mockMvc.perform(post("/api/v1/listings")

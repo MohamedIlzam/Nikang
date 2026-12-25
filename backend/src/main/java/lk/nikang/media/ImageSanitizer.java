@@ -4,14 +4,19 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import lk.nikang.shared.exception.BadRequestException;
 
 public final class ImageSanitizer {
 
     public static final long MAX_FILE_SIZE_BYTES = 5L * 1024L * 1024L;
+    public static final int MAX_DIMENSION_PX = 6_000;
+    public static final long MAX_TOTAL_PIXELS = 25_000_000L;
 
     public static final Set<String> ALLOWED_CONTENT_TYPES = Set.of(
         "image/jpeg",
@@ -69,7 +74,8 @@ public final class ImageSanitizer {
     }
 
     /**
-     * Re-encodes JPEG and PNG images via ImageIO to strip EXIF/GPS metadata.
+     * Checks JPEG/PNG dimensions before full decoding to reject decompression bombs.
+     * Re-encodes JPEG/PNG via ImageIO to strip EXIF/GPS metadata.
      * WebP bytes are validated by magic signature and returned as-is because
      * the standard JDK ImageIO does not bundle a WebP encoder.
      */
@@ -78,6 +84,7 @@ public final class ImageSanitizer {
         if ("image/webp".equals(contentType)) {
             return bytes;
         }
+        validateDimensions(bytes);
         try {
             BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
             if (image == null) {
@@ -91,6 +98,38 @@ public final class ImageSanitizer {
             return output.toByteArray();
         } catch (IOException ex) {
             throw new BadRequestException("IMAGE_PROCESSING_FAILED", "Failed to process image data.");
+        }
+    }
+
+    private static void validateDimensions(byte[] bytes) {
+        try (ImageInputStream iis = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            if (iis == null) {
+                throw new BadRequestException("INVALID_IMAGE_CONTENT", "Unable to read image stream.");
+            }
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                throw new BadRequestException("INVALID_IMAGE_CONTENT", "Unsupported or corrupted image data.");
+            }
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0) {
+                    throw new BadRequestException("INVALID_IMAGE_CONTENT", "Image dimensions are invalid.");
+                }
+                if (width > MAX_DIMENSION_PX || height > MAX_DIMENSION_PX
+                    || (long) width * height > MAX_TOTAL_PIXELS) {
+                    throw new BadRequestException(
+                        "IMAGE_DIMENSIONS_EXCEEDED",
+                        "Image dimensions exceed allowed safety limits."
+                    );
+                }
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException ex) {
+            throw new BadRequestException("INVALID_IMAGE_CONTENT", "Failed to inspect image dimensions.");
         }
     }
 

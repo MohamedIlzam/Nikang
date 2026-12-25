@@ -58,8 +58,9 @@ services:
       /bin/sh -c "
       mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD &&
       mc mb --ignore-existing local/$$MINIO_BUCKET &&
-      mc anonymous set download local/$$MINIO_BUCKET &&
-      echo 'MinIO bucket ready:' $$MINIO_BUCKET
+      mc anonymous set none local/$$MINIO_BUCKET &&
+      mc anonymous set download local/$$MINIO_BUCKET/published &&
+      echo 'MinIO bucket ready (staging private, published readable):' $$MINIO_BUCKET
       "
     restart: "no"
 
