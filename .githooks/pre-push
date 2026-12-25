@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: Node.js is required to run Nikang pre-push security checks." >&2
+  exit 1
+fi
+
+echo "[pre-push] Checking tracked files against sensitive-file policy..."
+node scripts/security/check-sensitive-files.mjs --mode=tracked
+
+ZERO_SHA="0000000000000000000000000000000000000000"
+SCANNED=0
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if [ "$local_sha" = "$ZERO_SHA" ]; then
+    # Branch deletion
+    continue
+  fi
+  SCANNED=1
+  if [ "$remote_sha" = "$ZERO_SHA" ]; then
+    echo "[pre-push] Scanning new branch commits ($local_ref)..."
+    node scripts/security/run-gitleaks.mjs --mode=range --range="$local_sha --not --remotes"
+  else
+    echo "[pre-push] Scanning outgoing commits (${remote_sha}..${local_sha})..."
+    node scripts/security/run-gitleaks.mjs --mode=range --range="${remote_sha}..${local_sha}"
+  fi
+done
+
+if [ "$SCANNED" -eq 0 ]; then
+  echo "[pre-push] No outgoing commits to scan."
+fi

@@ -1,0 +1,18 @@
+spring:
+  flyway:
+    locations:
+      - classpath:db/migration
+      - classpath:db/seed
+  jpa:
+    properties:
+      hibernate:
+        format_sql: true
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    lk.nikang: DEBUG

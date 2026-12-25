@@ -1,0 +1,13 @@
+# Default repository owner (verified from Git remote/commit metadata)
+* @MohamedIlzam
+
+# Maintainer-owned architecture, security, identity, and CI configuration
+/.github/ @MohamedIlzam
+/backend/ @MohamedIlzam
+/infrastructure/ @MohamedIlzam
+/docs/architecture/ @MohamedIlzam
+/docs/security/ @MohamedIlzam
+/docs/legal/ @MohamedIlzam
+/frontend/src/config/ @MohamedIlzam
+/frontend/src/services/ @MohamedIlzam
+/frontend/src/mocks/ @MohamedIlzam
