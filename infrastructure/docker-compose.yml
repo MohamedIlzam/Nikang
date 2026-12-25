@@ -23,8 +23,8 @@ services:
       start_period: 10s
 
   minio:
-    # Upstream minio/minio was removed from Docker Hub; pgsty/minio is a drop-in S3-compatible fork.
-    image: pgsty/minio:latest
+    # Upstream minio/minio was removed from Docker Hub; pgsty/minio is a drop-in S3-compatible fork pinned by digest.
+    image: pgsty/minio@sha256:b6bfe7239bfc83fb90d31612d9704d86039dd714f7904b3f1ad68f211e602372
     container_name: nikang-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -45,7 +45,8 @@ services:
       start_period: 10s
 
   minio-init:
-    image: pgsty/mc:latest
+    # Pinned pgsty/mc digest paired with pgsty/minio above.
+    image: pgsty/mc@sha256:6dbd022bd3c11bad8242646240b8fcd28f6facc1121b3616f6d0a49771f05080
     container_name: nikang-minio-init
     depends_on:
       minio:
