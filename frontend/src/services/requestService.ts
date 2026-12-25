@@ -126,7 +126,9 @@ export const requestService = {
       }
 
       const existing = store.requestedItems.find(
-        (entry) => entry.itemId === itemId && entry.status !== "CANCELLED"
+        (entry) =>
+          entry.itemId === itemId &&
+          (entry.status === "PENDING" || entry.status === "ACCEPTED")
       );
       if (existing) {
         result = { submission: existing, message: null, bubble: null };

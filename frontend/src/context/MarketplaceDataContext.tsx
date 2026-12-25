@@ -353,7 +353,9 @@ export function MarketplaceDataProvider({
   const hasRequestedItem = useCallback(
     (itemId: string) =>
       requestedItems.some(
-        (entry) => entry.itemId === itemId && entry.status !== "CANCELLED"
+        (entry) =>
+          entry.itemId === itemId &&
+          (entry.status === "PENDING" || entry.status === "ACCEPTED")
       ),
     [requestedItems]
   );
