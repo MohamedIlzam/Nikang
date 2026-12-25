@@ -19,6 +19,7 @@ export interface AuthContextValue {
   readonly isDemoAuthEnabled: boolean;
   readonly isApiMode: boolean;
   readonly oidcLoginUrl: string;
+  readonly switchAccountUrl: string;
   readonly signInOpen: boolean;
   readonly authError: string | null;
   readonly openSignIn: () => void;
@@ -26,6 +27,7 @@ export interface AuthContextValue {
   readonly clearAuthError: () => void;
   readonly signInDemo: (user: UserProfile) => Promise<void>;
   readonly signOutDemo: () => Promise<void>;
+  readonly switchAccount: () => Promise<void>;
   readonly updateProfile: (patch: {
     readonly name?: string;
     readonly town?: string;
@@ -48,6 +50,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
   const isApiMode = getRuntimeConfig().dataMode === "api";
   const isDemoAuthEnabled = isDemoAuthAllowed();
   const oidcLoginUrl = useMemo(() => authService.getOidcLoginUrl(), []);
+  const switchAccountUrl = useMemo(() => authService.getSwitchAccountUrl(), []);
   const demoUsers = useMemo(() => authService.getAvailableDemoUsers(), []);
 
   useEffect(() => {
@@ -112,6 +115,15 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
     }
   }, []);
 
+  const switchAccount = useCallback(async () => {
+    setAuthError(null);
+    await authService.signOut();
+    setCurrentUser(null);
+    if (typeof window !== "undefined") {
+      window.location.assign(switchAccountUrl);
+    }
+  }, [switchAccountUrl]);
+
   const updateProfile = useCallback(
     async (patch: {
       readonly name?: string;
@@ -133,6 +145,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       isDemoAuthEnabled,
       isApiMode,
       oidcLoginUrl,
+      switchAccountUrl,
       signInOpen,
       authError,
       openSignIn,
@@ -140,6 +153,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       clearAuthError,
       signInDemo,
       signOutDemo,
+      switchAccount,
       updateProfile,
     }),
     [
@@ -148,6 +162,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       isDemoAuthEnabled,
       isApiMode,
       oidcLoginUrl,
+      switchAccountUrl,
       signInOpen,
       authError,
       openSignIn,
@@ -155,6 +170,7 @@ export function AuthProvider({ children, onSignedIn }: AuthProviderProps) {
       clearAuthError,
       signInDemo,
       signOutDemo,
+      switchAccount,
       updateProfile,
     ]
   );

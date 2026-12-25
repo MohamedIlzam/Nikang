@@ -35,7 +35,7 @@ function ActivityContent() {
     error,
     reloadData,
   } = useMarketplaceData();
-  const { currentUser, openSignIn, signOutDemo, isApiMode } = useAuth();
+  const { currentUser, openSignIn, signOutDemo, switchAccount, isApiMode } = useAuth();
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [resolvedListings, setResolvedListings] = useState<
@@ -191,13 +191,24 @@ function ActivityContent() {
           </Link>
 
           {currentUser ? (
-            <button
-              type="button"
-              onClick={() => void signOutDemo()}
-              className="h-10 px-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-body text-label-lg text-light-on-surface dark:text-dark-on-surface"
-            >
-              Sign out
-            </button>
+            <>
+              {isApiMode && (
+                <button
+                  type="button"
+                  onClick={() => void switchAccount()}
+                  className="h-10 px-4 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-body text-label-lg text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                >
+                  Switch account
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void signOutDemo()}
+                className="h-10 px-5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-body text-label-lg text-light-on-surface dark:text-dark-on-surface"
+              >
+                Sign out
+              </button>
+            </>
           ) : (
             <button
               type="button"

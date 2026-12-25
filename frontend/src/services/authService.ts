@@ -31,6 +31,10 @@ export const authService = {
     return `${getBackendOrigin()}/oauth2/authorization/wso2is`;
   },
 
+  getSwitchAccountUrl(): string {
+    return `${getBackendOrigin()}/oauth2/authorization/wso2is?prompt=login`;
+  },
+
   async updateProfile(patch: {
     readonly name?: string;
     readonly town?: string;

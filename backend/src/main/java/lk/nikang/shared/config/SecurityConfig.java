@@ -15,6 +15,9 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
@@ -47,6 +50,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/auth/config").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/listings/mine", "/api/v1/wanted-requests/*/offers").authenticated()
                 .requestMatchers(HttpMethod.GET,
                     "/api/v1/categories/**",
@@ -60,13 +64,53 @@ public class SecurityConfig {
                 .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
             );
 
-        if (clientRegistrationRepositoryProvider.getIfAvailable() != null) {
+        ClientRegistrationRepository clientRegistrationRepository = clientRegistrationRepositoryProvider.getIfAvailable();
+        if (clientRegistrationRepository != null) {
             http.oauth2Login(oauth2 -> oauth2
+                .authorizationEndpoint(endpoint -> endpoint
+                    .authorizationRequestResolver(promptAwareResolver(clientRegistrationRepository))
+                )
                 .defaultSuccessUrl(frontendRedirectUri, true)
             );
         }
 
         return http.build();
+    }
+
+    /**
+     * Forwards {@code prompt=login} so users on shared devices can force
+     * WSO2 Identity Server to show a fresh account-selection screen.
+     */
+    private OAuth2AuthorizationRequestResolver promptAwareResolver(ClientRegistrationRepository repo) {
+        DefaultOAuth2AuthorizationRequestResolver delegate =
+            new DefaultOAuth2AuthorizationRequestResolver(repo, "/oauth2/authorization");
+        return new OAuth2AuthorizationRequestResolver() {
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                return applyPrompt(delegate.resolve(request), request);
+            }
+
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
+                return applyPrompt(delegate.resolve(request, clientRegistrationId), request);
+            }
+
+            private OAuth2AuthorizationRequest applyPrompt(
+                OAuth2AuthorizationRequest base,
+                HttpServletRequest request
+            ) {
+                if (base == null) {
+                    return null;
+                }
+                String prompt = request.getParameter("prompt");
+                if (!"login".equals(prompt) && !"select_account".equals(prompt)) {
+                    return base;
+                }
+                return OAuth2AuthorizationRequest.from(base)
+                    .additionalParameters(params -> params.put("prompt", prompt))
+                    .build();
+            }
+        };
     }
 
     /**
