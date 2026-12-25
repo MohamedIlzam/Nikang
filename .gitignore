@@ -31,15 +31,30 @@ frontend/next-env.d.ts
 !.env.example
 !frontend/.env.example
 !backend/.env.example
+!infrastructure/.env.example
 
 # Private keys, certificates, keystores, and secrets
 *.pem
 *.key
 *.p12
 *.pfx
+*.p8
 *.jks
 *.keystore
+*.jceks
+*.kdbx
+*.ppk
+*.ovpn
 *.crt
+*.truststore
+*.truststore.*
+deployment.toml
+.local-*
+*-credentials.json
+service-account*.json
+.npmrc
+.pypirc
+.netrc
 secrets/
 
 # Database backups and local development databases
@@ -77,6 +92,9 @@ playwright-report/
 test-results/
 tests/test-results/
 tests/playwright-report/
+storageState*.json
+playwright/.auth/
+tests/.auth/
 
 # IDE and OS personal files
 .DS_Store
