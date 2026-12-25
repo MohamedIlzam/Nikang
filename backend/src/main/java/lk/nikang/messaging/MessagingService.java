@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -25,10 +26,15 @@ import lk.nikang.users.PublicUserSummary;
 import lk.nikang.users.UserService;
 import lk.nikang.wanted.WantedRequestEntity;
 import lk.nikang.wanted.WantedRequestRepository;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class MessagingService {
@@ -40,7 +46,8 @@ public class MessagingService {
     private final WantedRequestRepository wantedRepository;
     private final TownRepository townRepository;
     private final UserService userService;
-    private final SseEventHub sseEventHub;
+    private final ApplicationEventPublisher eventPublisher;
+    private final TransactionTemplate requiresNewTx;
 
     public MessagingService(
         ConversationRepository conversationRepository,
@@ -50,7 +57,8 @@ public class MessagingService {
         WantedRequestRepository wantedRepository,
         TownRepository townRepository,
         UserService userService,
-        SseEventHub sseEventHub
+        ApplicationEventPublisher eventPublisher,
+        PlatformTransactionManager transactionManager
     ) {
         this.conversationRepository = conversationRepository;
         this.participantRepository = participantRepository;
@@ -59,7 +67,9 @@ public class MessagingService {
         this.wantedRepository = wantedRepository;
         this.townRepository = townRepository;
         this.userService = userService;
-        this.sseEventHub = sseEventHub;
+        this.eventPublisher = eventPublisher;
+        this.requiresNewTx = new TransactionTemplate(transactionManager);
+        this.requiresNewTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     @Transactional(readOnly = true)
@@ -133,7 +143,6 @@ public class MessagingService {
         return new ConversationsInboxResponse(conversationDtos, threads);
     }
 
-    @Transactional
     public ConversationDto createConversation(AuthenticatedUser actor, CreateConversationRequest request) {
         if (request.listingId() == null && request.wantedRequestId() == null) {
             throw new BadRequestException(
@@ -174,37 +183,113 @@ public class MessagingService {
             );
         }
         PublicUserSummary counterpart = userService.requireSummary(counterpartId);
-
+        PublicUserSummary actorSummary = userService.requireSummary(actor.id());
+        String pairKey = buildPairKey(actor.id(), counterpart.id());
         String trimmedBody = request.initialMessage().trim();
+        ContextInfo ctx = new ContextInfo(itemTitle, townName);
+
+        Optional<ConversationEntity> existing = findExistingConversation(request, pairKey);
+        if (existing.isPresent()) {
+            return requiresNewTx.execute(ignored ->
+                reuseConversation(existing.get().getId(), actor.id(), counterpart, actorSummary, trimmedBody, ctx)
+            );
+        }
+
+        try {
+            return requiresNewTx.execute(ignored ->
+                insertNewConversation(request, type, pairKey, actor.id(), counterpart, actorSummary, trimmedBody, ctx)
+            );
+        } catch (DataIntegrityViolationException ex) {
+            ConversationEntity winner = findExistingConversation(request, pairKey)
+                .orElseThrow(() -> ex);
+            return requiresNewTx.execute(ignored ->
+                reuseConversation(winner.getId(), actor.id(), counterpart, actorSummary, trimmedBody, ctx)
+            );
+        }
+    }
+
+    private Optional<ConversationEntity> findExistingConversation(CreateConversationRequest request, String pairKey) {
+        if (request.listingId() != null) {
+            return conversationRepository.findByListingIdAndParticipantPairKey(request.listingId(), pairKey);
+        }
+        return conversationRepository.findByWantedRequestIdAndParticipantPairKey(request.wantedRequestId(), pairKey);
+    }
+
+    private ConversationDto insertNewConversation(
+        CreateConversationRequest request,
+        ConversationType type,
+        String pairKey,
+        UUID actorId,
+        PublicUserSummary counterpart,
+        PublicUserSummary actorSummary,
+        String trimmedBody,
+        ContextInfo ctx
+    ) {
         Instant now = nowMicros();
         ConversationEntity conv = conversationRepository.saveAndFlush(new ConversationEntity(
             request.listingId(),
             request.wantedRequestId(),
             type,
             trimmedBody,
-            now
+            now,
+            pairKey
         ));
 
         ConversationParticipantEntity actorPart = participantRepository.saveAndFlush(
-            new ConversationParticipantEntity(conv.getId(), actor.id(), now)
+            new ConversationParticipantEntity(conv.getId(), actorId, now)
         );
         ConversationParticipantEntity otherPart = participantRepository.saveAndFlush(
             new ConversationParticipantEntity(conv.getId(), counterpart.id(), null)
         );
         MessageEntity message = messageRepository.saveAndFlush(
-            new MessageEntity(conv.getId(), actor.id(), trimmedBody, now)
+            new MessageEntity(conv.getId(), actorId, trimmedBody, now)
         );
 
-        List<ConversationParticipantEntity> participants = List.of(actorPart, otherPart);
         Map<UUID, PublicUserSummary> users = new HashMap<>();
         users.put(counterpart.id(), counterpart);
-        users.put(actor.id(), userService.requireSummary(actor.id()));
+        users.put(actorId, actorSummary);
+        publishMessageEvent(List.of(actorId, counterpart.id()), message);
+        return toConversationDto(conv, List.of(actorPart, otherPart), users, actorId, ctx);
+    }
 
-        ConversationDto dto = toConversationDto(
-            conv, participants, users, actor.id(), new ContextInfo(itemTitle, townName)
+    private ConversationDto reuseConversation(
+        UUID conversationId,
+        UUID actorId,
+        PublicUserSummary counterpart,
+        PublicUserSummary actorSummary,
+        String trimmedBody,
+        ContextInfo ctx
+    ) {
+        ConversationEntity conv = conversationRepository.findById(conversationId)
+            .orElseThrow(() -> new ResourceNotFoundException("CONVERSATION_NOT_FOUND", "Conversation not found."));
+        List<ConversationParticipantEntity> participants = participantRepository.findByIdConversationId(conversationId);
+        Instant now = nowMicros();
+        MessageEntity message = messageRepository.saveAndFlush(
+            new MessageEntity(conversationId, actorId, trimmedBody, now)
         );
-        publishMessageEvent(List.of(actor.id(), counterpart.id()), message);
-        return dto;
+        conv.setLastMessageText(trimmedBody);
+        conv.setLastMessageAt(now);
+        conversationRepository.saveAndFlush(conv);
+
+        List<UUID> participantIds = new ArrayList<>(participants.size());
+        for (ConversationParticipantEntity p : participants) {
+            participantIds.add(p.getId().getUserId());
+            if (p.getId().getUserId().equals(actorId)) {
+                p.setLastReadAt(now);
+                participantRepository.saveAndFlush(p);
+            }
+        }
+        Map<UUID, PublicUserSummary> users = new HashMap<>();
+        users.put(counterpart.id(), counterpart);
+        users.put(actorId, actorSummary);
+        publishMessageEvent(participantIds, message);
+        return toConversationDto(conv, participants, users, actorId, ctx);
+    }
+
+    private String buildPairKey(UUID a, UUID b) {
+        String sa = a.toString();
+        String sb = b.toString();
+        return sa.compareTo(sb) <= 0 ? sa + ":" + sb : sb + ":" + sa;
     }
 
     @Transactional(readOnly = true)
@@ -295,7 +380,7 @@ public class MessagingService {
             "text", message.getBody(),
             "createdAt", message.getCreatedAt().toString()
         );
-        sseEventHub.publishToUsers(participantIds, "message.created", payload);
+        eventPublisher.publishEvent(new MessageCreatedEvent(participantIds, payload));
     }
 
     private ContextInfo resolveContext(

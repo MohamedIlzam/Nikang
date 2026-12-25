@@ -38,6 +38,9 @@ public class ConversationEntity {
     @Column(name = "last_message_at", nullable = false)
     private Instant lastMessageAt;
 
+    @Column(name = "participant_pair_key", length = 73)
+    private String participantPairKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -49,13 +52,15 @@ public class ConversationEntity {
         UUID wantedRequestId,
         ConversationType type,
         String lastMessageText,
-        Instant lastMessageAt
+        Instant lastMessageAt,
+        String participantPairKey
     ) {
         this.listingId = listingId;
         this.wantedRequestId = wantedRequestId;
         this.type = type;
         this.lastMessageText = lastMessageText == null ? "" : lastMessageText;
         this.lastMessageAt = lastMessageAt;
+        this.participantPairKey = participantPairKey;
     }
 
     @PrePersist
@@ -97,6 +102,10 @@ public class ConversationEntity {
 
     public void setLastMessageAt(Instant lastMessageAt) {
         this.lastMessageAt = lastMessageAt;
+    }
+
+    public String getParticipantPairKey() {
+        return participantPairKey;
     }
 
     public Instant getCreatedAt() {

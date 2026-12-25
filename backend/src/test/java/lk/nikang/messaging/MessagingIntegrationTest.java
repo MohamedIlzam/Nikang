@@ -12,15 +12,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import lk.nikang.shared.security.AuthenticatedUser;
+import lk.nikang.users.UserEntity;
+import lk.nikang.users.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -43,6 +57,24 @@ class MessagingIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private MessagingService messagingService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoSpyBean
+    private SseEventHub sseEventHub;
 
     @Test
     void enforcesParticipantIsolationReadTrackingPaginationAndSse() throws Exception {
@@ -163,5 +195,119 @@ class MessagingIntegrationTest {
             .andExpect(request().asyncStarted())
             .andExpect(status().isOk())
             .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM));
+
+        // Idempotent conversation reuse appends message instead of duplicating conversation
+        MvcResult duplicateConv = mockMvc.perform(post("/api/v1/conversations")
+                .with(requester)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "listingId": "%s",
+                      "initialMessage": "Following up on the same lamp!"
+                    }
+                    """.formatted(listingId)))
+            .andExpect(status().isCreated())
+            .andReturn();
+
+        UUID reusedId = UUID.fromString(
+            objectMapper.readTree(duplicateConv.getResponse().getContentAsString()).get("id").asText()
+        );
+        assertThat(reusedId).isEqualTo(conversationId);
+
+        mockMvc.perform(get("/api/v1/conversations/{id}/messages", conversationId)
+                .with(requester)
+                .param("page", "0")
+                .param("size", "10"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalItems").value(3));
+    }
+
+    @Test
+    void preventsDuplicateConversationsUnderConcurrencyAndSuppressesSseOnRollback() throws Exception {
+        var giver = oidcLogin().idToken(t -> t.subject("msg-conc-giver").claim("name", "Giver User"));
+        var req = oidcLogin().idToken(t -> t.subject("msg-conc-req").claim("name", "Requester User"));
+
+        MvcResult listingResult = mockMvc.perform(post("/api/v1/listings")
+                .with(giver)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Concurrent Chat Lamp",
+                      "description": "Lamp used to test concurrent conversation creation safety.",
+                      "category": "electronics",
+                      "condition": "GOOD",
+                      "town": "Kandy",
+                      "isUrgent": false
+                    }
+                    """))
+            .andExpect(status().isCreated())
+            .andReturn();
+        UUID listingId = UUID.fromString(
+            objectMapper.readTree(listingResult.getResponse().getContentAsString()).get("id").asText()
+        );
+        mockMvc.perform(get("/api/v1/auth/me").with(req)).andExpect(status().isOk());
+
+        UserEntity reqEntity = userRepository.findByOidcSubject("msg-conc-req").orElseThrow();
+        AuthenticatedUser reqActor = new AuthenticatedUser(
+            reqEntity.getId(), reqEntity.getOidcSubject(), reqEntity.getDisplayName(),
+            reqEntity.getHomeTownCode(), reqEntity.getRoleLabel(), reqEntity.isVerified()
+        );
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            List<Future<ConversationDto>> futures = List.of(
+                pool.submit(() -> {
+                    ready.countDown();
+                    go.await(5, TimeUnit.SECONDS);
+                    return messagingService.createConversation(
+                        reqActor, new CreateConversationRequest(listingId, null, null, "First race message")
+                    );
+                }),
+                pool.submit(() -> {
+                    ready.countDown();
+                    go.await(5, TimeUnit.SECONDS);
+                    return messagingService.createConversation(
+                        reqActor, new CreateConversationRequest(listingId, null, null, "Second race message")
+                    );
+                })
+            );
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+
+            ConversationDto first = futures.get(0).get(10, TimeUnit.SECONDS);
+            ConversationDto second = futures.get(1).get(10, TimeUnit.SECONDS);
+            assertThat(first.id()).isEqualTo(second.id());
+
+            Integer convCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM conversations WHERE listing_id = ?",
+                Integer.class,
+                listingId
+            );
+            Integer msgCount = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM messages WHERE conversation_id = ?",
+                Integer.class,
+                first.id()
+            );
+            assertThat(convCount).isEqualTo(1);
+            assertThat(msgCount).isEqualTo(2);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        // Verify rolled-back transaction does NOT trigger SseEventHub.onMessageCreated
+        org.mockito.Mockito.clearInvocations(sseEventHub);
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.executeWithoutResult(status -> {
+            eventPublisher.publishEvent(new MessageCreatedEvent(
+                List.of(reqEntity.getId()),
+                java.util.Map.of("text", "should-never-be-delivered")
+            ));
+            status.setRollbackOnly();
+        });
+        org.mockito.Mockito.verifyNoInteractions(sseEventHub);
     }
 }
