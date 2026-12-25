@@ -205,4 +205,41 @@ describe("API mode service adapters & CSRF client", () => {
     expect(result.message?.id).toBe("conv-1");
     expect(result.bubble).toBeNull();
   });
+
+  it("forwards server-side filter, radius, sort, and pagination params in listingService.search", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        items: [],
+        page: 1,
+        size: 20,
+        totalItems: 25,
+        totalPages: 2,
+        hasNext: false,
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const page = await listingService.search({
+      q: "book",
+      category: "books",
+      town: "Kandy",
+      radiusKm: 15,
+      urgentOnly: true,
+      sort: "nearest",
+      page: 1,
+      size: 20,
+    });
+
+    expect(page.totalItems).toBe(25);
+    const [calledUrl] = fetchMock.mock.calls[0] as [string];
+    expect(calledUrl).toContain("q=book");
+    expect(calledUrl).toContain("category=books");
+    expect(calledUrl).toContain("town=Kandy");
+    expect(calledUrl).toContain("radiusKm=15");
+    expect(calledUrl).toContain("urgentOnly=true");
+    expect(calledUrl).toContain("sort=nearest");
+    expect(calledUrl).toContain("page=1");
+  });
 });

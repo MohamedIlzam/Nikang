@@ -303,5 +303,86 @@ class ListingsIntegrationTest {
                 .content("{\"status\":\"AVAILABLE\"}"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+
+        // Backdate an urgent listing deadline -> hidden from public browse & rejected on request
+        MvcResult urgentCreate = mockMvc.perform(post("/api/v1/listings")
+                .with(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {
+                      "title": "Expiring Urgent Kettle",
+                      "description": "Electric kettle that needs urgent pickup before deadline.",
+                      "category": "kitchen",
+                      "condition": "GOOD",
+                      "town": "Colombo",
+                      "isUrgent": true,
+                      "deadlineAt": "%s"
+                    }
+                    """.formatted(Instant.now().plus(2, ChronoUnit.HOURS).toString())))
+            .andExpect(status().isCreated())
+            .andReturn();
+        String expiringId = objectMapper.readTree(urgentCreate.getResponse().getContentAsString())
+            .get("id").asText();
+        jdbcTemplate.update(
+            "UPDATE listings SET deadline_at = NOW() - INTERVAL '1 hour' WHERE id = ?::uuid",
+            expiringId
+        );
+
+        mockMvc.perform(get("/api/v1/listings").param("q", "Expiring Urgent Kettle"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalItems").value(0));
+
+        mockMvc.perform(get("/api/v1/listings/{id}", expiringId))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("EXPIRED"));
+
+        mockMvc.perform(post("/api/v1/listings/{id}/requests", expiringId)
+                .with(stranger)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"note\":\"Can I still pick this up?\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("LISTING_EXPIRED"));
+
+        // Pagination regression: create 25 listings and verify page 2 item is discoverable
+        for (int i = 1; i <= 25; i++) {
+            mockMvc.perform(post("/api/v1/listings")
+                    .with(owner)
+                    .with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                        {
+                          "title": "Paged Community Book %02d",
+                          "description": "Clean textbook shared in Kandy for university students.",
+                          "category": "books",
+                          "condition": "GOOD",
+                          "town": "Kandy",
+                          "isUrgent": false
+                        }
+                        """.formatted(i)))
+                .andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/v1/listings")
+                .param("q", "Paged Community Book")
+                .param("town", "kandy")
+                .param("radiusKm", "15")
+                .param("page", "0")
+                .param("size", "20"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalItems").value(25))
+            .andExpect(jsonPath("$.hasNext").value(true))
+            .andExpect(jsonPath("$.items.length()").value(20));
+
+        mockMvc.perform(get("/api/v1/listings")
+                .param("q", "Paged Community Book 01")
+                .param("town", "kandy")
+                .param("radiusKm", "15")
+                .param("page", "0")
+                .param("size", "20"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalItems").value(1))
+            .andExpect(jsonPath("$.items[0].location.distanceKm").value(0.0));
     }
 }

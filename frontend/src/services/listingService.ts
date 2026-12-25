@@ -31,6 +31,18 @@ function normalizeApiListing(raw: MarketplaceItem): MarketplaceItem {
   };
 }
 
+export interface ListingSearchParams {
+  readonly q?: string;
+  readonly category?: string;
+  readonly condition?: string;
+  readonly town?: string;
+  readonly radiusKm?: number | null;
+  readonly urgentOnly?: boolean;
+  readonly sort?: string;
+  readonly page?: number;
+  readonly size?: number;
+}
+
 export const listingService = {
   async list(): Promise<readonly MarketplaceItem[]> {
     if (getRuntimeConfig().dataMode === "api") {
@@ -39,6 +51,40 @@ export const listingService = {
     }
     assertMockHealthy();
     return loadMockStore().items;
+  },
+
+  async search(
+    params: ListingSearchParams
+  ): Promise<PageResponse<MarketplaceItem>> {
+    if (getRuntimeConfig().dataMode !== "api") {
+      throw new ApiError(
+        "Server-side search is only used in api mode.",
+        400,
+        "MOCK_MODE"
+      );
+    }
+    const qs = new URLSearchParams();
+    if (params.q && params.q.trim()) qs.set("q", params.q.trim());
+    if (params.category && params.category !== "all") {
+      qs.set("category", params.category);
+    }
+    if (params.condition) qs.set("condition", params.condition);
+    if (params.town && params.town !== "All") qs.set("town", params.town);
+    if (params.radiusKm != null && params.radiusKm > 0) {
+      qs.set("radiusKm", String(params.radiusKm));
+    }
+    if (params.urgentOnly) qs.set("urgentOnly", "true");
+    if (params.sort) qs.set("sort", params.sort);
+    qs.set("page", String(params.page ?? 0));
+    qs.set("size", String(params.size ?? 20));
+
+    const page = await apiRequest<PageResponse<MarketplaceItem>>(
+      `/listings?${qs.toString()}`
+    );
+    return {
+      ...page,
+      items: page.items.map(normalizeApiListing),
+    };
   },
 
   async getById(id: string): Promise<MarketplaceItem | null> {

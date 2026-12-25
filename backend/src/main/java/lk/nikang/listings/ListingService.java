@@ -354,6 +354,12 @@ public class ListingService {
             town != null ? town.getDistrict() : "",
             row.distanceKm()
         );
+        ListingStatus effectiveStatus =
+            row.status() == ListingStatus.AVAILABLE
+                && row.deadlineAt() != null
+                && !row.deadlineAt().isAfter(Instant.now())
+                ? ListingStatus.EXPIRED
+                : row.status();
         return new ListingResponse(
             row.id(),
             row.title(),
@@ -361,7 +367,7 @@ public class ListingService {
             row.description(),
             row.categoryCode(),
             row.condition(),
-            row.status(),
+            effectiveStatus,
             row.isUrgent(),
             row.deadlineAt(),
             images,
@@ -392,6 +398,10 @@ public class ListingService {
         PrivateHandoverDto privateHandover = canViewPrivateHandover
             ? new PrivateHandoverDto(entity.getPickupNotes(), entity.getHandoverSpot())
             : null;
+        ListingStatus effectiveStatus =
+            entity.getStatus() == ListingStatus.AVAILABLE && entity.isExpired(Instant.now())
+                ? ListingStatus.EXPIRED
+                : entity.getStatus();
         return new ListingResponse(
             entity.getId(),
             entity.getTitle(),
@@ -399,7 +409,7 @@ public class ListingService {
             entity.getDescription(),
             entity.getCategoryCode(),
             entity.getCondition(),
-            entity.getStatus(),
+            effectiveStatus,
             entity.isUrgent(),
             entity.getDeadlineAt(),
             images,

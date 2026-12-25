@@ -244,6 +244,10 @@ public class ListingEntity {
         return updatedAt;
     }
 
+    public boolean isExpired(Instant now) {
+        return this.deadlineAt != null && !this.deadlineAt.isAfter(now);
+    }
+
     public List<ListingImageEntity> getImages() {
         return images;
     }

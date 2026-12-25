@@ -53,6 +53,9 @@ class ListingSearchDao {
 
         ListingStatus effectiveStatus = query.status() != null ? query.status() : ListingStatus.AVAILABLE;
         params.addValue("status", effectiveStatus.name());
+        if (effectiveStatus == ListingStatus.AVAILABLE) {
+            where.append(" AND (l.deadline_at IS NULL OR l.deadline_at > NOW()) ");
+        }
 
         if (query.q() != null && !query.q().isBlank()) {
             String escaped = escapeLike(query.q().trim().toLowerCase(Locale.ROOT));

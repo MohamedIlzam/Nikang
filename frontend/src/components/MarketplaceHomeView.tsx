@@ -38,6 +38,9 @@ export function MarketplaceHomeView({
     urgentItems,
     filteredItems,
     filteredWantedRequests,
+    hasMoreItems,
+    isSearching,
+    loadMoreItems,
     handleSearchSubmit,
     handleResetFilters,
     hasActiveFilter,
@@ -260,6 +263,19 @@ export function MarketplaceHomeView({
                       <ItemCard item={item} variant="standard" />
                     </BlurFade>
                   ))}
+                </div>
+              )}
+
+              {hasMoreItems && (
+                <div className="mt-8 flex justify-center">
+                  <button
+                    type="button"
+                    disabled={isSearching}
+                    onClick={() => void loadMoreItems()}
+                    className="min-h-[44px] px-7 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container font-body text-label-lg text-light-on-surface dark:text-dark-on-surface hover:border-light-primary/50 dark:hover:border-dark-primary/50 transition-colors disabled:opacity-60"
+                  >
+                    {isSearching ? "Loading..." : "Load more items"}
+                  </button>
                 </div>
               )}
             </section>
