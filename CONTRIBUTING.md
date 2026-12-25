@@ -5,12 +5,16 @@ Thank you for helping build a free, community-driven sharing marketplace for Sri
 ## Before You Start
 
 1. Check [`ROADMAP.md`](ROADMAP.md) and [`docs/contributing/issue-backlog.md`](docs/contributing/issue-backlog.md) to find open work and confirm scope.
-2. Read the concise engineering guides in [`docs/development/`](docs/development/):
+2. Read the concise engineering guides in [`docs/development/`](docs/development/) and [`docs/security/`](docs/security/):
    - [Git Workflow Guide](docs/development/git-workflow.md)
    - [CI/CD & Coverage Guide](docs/development/ci-cd.md)
    - [Code Review & CodeRabbit Guide](docs/development/code-review.md)
-3. Open or comment on an issue before starting large changes so we avoid duplicate effort.
-4. Note that backend architecture, database schema, self-hosted WSO2 Identity Server setup, authentication/authorization, core reservation transactions, and production deployment are currently **maintainer-owned**.
+   - [Security Development Guide](docs/security/security-development-guide.md)
+3. Install the local secret-prevention Git hooks (sensitive-file guard + pinned Gitleaks `v8.30.1`):
+   - **Windows PowerShell:** `.\scripts\security\install-hooks.ps1`
+   - **Linux / macOS:** `./scripts/security/install-hooks.sh`
+4. Open or comment on an issue before starting large changes so we avoid duplicate effort.
+5. Note that backend architecture, database schema, self-hosted WSO2 Identity Server setup, authentication/authorization, core reservation transactions, and production deployment are currently **maintainer-owned**.
 
 ## Fork-Based Workflow
 

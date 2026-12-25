@@ -1,0 +1,95 @@
+# Security Development Guide
+
+Concise guide to preventing secret leaks, running local/CI security checks, and managing credentials safely in Nikang.
+
+## 1. Secret Management & Environment Variables
+
+- Real local values live only in gitignored files (`infrastructure/.env`, `infrastructure/.env.local`, `frontend/.env.local`, `*.jks`, `*.crt`).
+- Committed templates (`.env.example`, `frontend/.env.example`, `infrastructure/.env.example`) must contain **placeholder values only**.
+- **`NEXT_PUBLIC_*` rule:** Never place passwords, client secrets, API keys, or private tokens in `NEXT_PUBLIC_*` variables — Next.js embeds them into public browser bundles.
+- Never print secret values in terminal output, logs, PR descriptions, or comments.
+
+## 2. Local Git Hooks (Pre-Commit & Pre-Push)
+
+Install the repository's version-controlled hooks (preserves any existing custom `core.hooksPath` unless `-Force` / `--force` is passed):
+
+- **Windows PowerShell 5.1+:**
+  ```powershell
+  .\scripts\security\install-hooks.ps1
+  ```
+- **Linux / macOS:**
+  ```bash
+  ./scripts/security/install-hooks.sh
+  ```
+
+What runs automatically:
+- **`.githooks/pre-commit`:** Sensitive-file policy guard (`--mode=all`) + pinned Gitleaks `v8.30.1` on staged changes (`--redact`).
+- **`.githooks/pre-push`:** Sensitive-file policy guard (`--mode=tracked`) + Gitleaks on all outgoing commit ranges (`remote_sha..local_sha`, catching intermediate commits even when the final tree is clean).
+
+Do **not** bypass hooks with `--no-verify`.
+
+### Manual & Full-History Scans
+
+```bash
+# Check tracked & staged files against sensitive-file policy
+node scripts/security/check-sensitive-files.mjs --mode=all
+
+# Install pinned Gitleaks v8.30.1 (SHA-256 verified, stored under ~/.nikang-tools/)
+node scripts/security/run-gitleaks.mjs --install
+
+# Scan full repository Git history (redacted)
+node scripts/security/run-gitleaks.mjs --mode=history
+
+# Run security safeguard regression tests (isolated temp repo, synthetic fixtures)
+node --test scripts/security/test-safeguards.mjs
+```
+
+### Updating Pinned Gitleaks Version
+
+1. Check the official release and `checksums.txt` at https://github.com/gitleaks/gitleaks/releases.
+2. Update `GITLEAKS_VERSION` and all four platform SHA-256 hashes in `scripts/security/run-gitleaks.mjs`.
+3. Run `node scripts/security/run-gitleaks.mjs --install` and `node --test scripts/security/test-safeguards.mjs`.
+
+## 3. Handling False Positives
+
+- Keep `.gitleaks.toml` based on `[extend] useDefault = true`.
+- Never add broad exclusions for source code, docs, tests, or `.env.example` templates.
+- If a genuine false positive occurs, add the narrowest possible path/rule/regex allowlist entry in `.gitleaks.toml` with a justification comment and maintainer review.
+
+## 4. Credential Exposure Response
+
+If a real API key, password, token, private key, or keystore is ever committed or pushed:
+
+1. **Assume it is compromised immediately** — even if deleted in a later commit.
+2. **Revoke and rotate** the credential at the provider / WSO2 IS / database right away.
+3. Audit recent access logs for unauthorized use.
+4. Remove the file/value via a clean follow-up commit (`git rm --cached <path>` if tracked).
+5. **Do not automatically rewrite shared Git history.** Coordinate any history rewrite explicitly with the maintainer after rotation is complete.
+
+## 5. GitHub Security Checks & CI
+
+The [`Security`](../../.github/workflows/security.yml) workflow runs on **all** pull requests and pushes to `main` / `feat/**` (no path filters, minimal `contents: read`, actions pinned to immutable commit SHAs):
+
+- **`Secret Scanning (Gitleaks)`:** Scans PR/push commit ranges (or full history on new branches/`workflow_dispatch`) with `--redact`.
+- **`Sensitive File Policy & Safeguard Tests`:** Runs `check-sensitive-files.mjs --mode=tracked` and `node --test scripts/security/test-safeguards.mjs`.
+- **`Dependency Review`:** Fails PRs introducing `high` or `critical` vulnerable dependencies (`actions/dependency-review-action`).
+
+Dependabot (`.github/dependabot.yml`) checks `npm` (`/frontend`, `/tests`), `maven` (`/backend`), `github-actions` (`/`), and `docker-compose` (`/infrastructure`) weekly.
+
+## 6. Maintainer Verification Checklist (GitHub Settings)
+
+Enable manually under **Repository → Settings**:
+
+- **Code security & analysis:**
+  - [x] Secret scanning & Push protection *(already enabled)*
+  - [ ] Enable **Dependabot alerts**
+  - [ ] Enable **Dependabot security updates**
+  - [ ] Enable **CodeQL default setup** for **Java**, **JavaScript/TypeScript**, and **GitHub Actions** (do **not** also add a manual CodeQL workflow)
+  - [ ] Optional: Enable **Secret scanning non-provider patterns** and **validity checks** (if available on your plan)
+- **Branches / Rulesets (`main`):**
+  - Require pull requests before merging, block force pushes, and mark these status checks as required:
+    - `Compile, Modulith & Integration Tests`
+    - `Typecheck, Lint, Test & Build`
+    - `Secret Scanning (Gitleaks)`
+    - `Sensitive File Policy & Safeguard Tests`
+    - `Dependency Review`
