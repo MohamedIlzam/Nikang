@@ -44,4 +44,6 @@ jobs:
         run: chmod +x mvnw
 
       - name: Build and verify backend (unit, Modulith, Testcontainers)
+        env:
+          DOCKER_API_VERSION: "1.44"
         run: ./mvnw -B verify
