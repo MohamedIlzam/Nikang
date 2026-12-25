@@ -15,6 +15,21 @@ updates:
       - "dependencies"
       - "frontend"
 
+  - package-ecosystem: "npm"
+    directory: "/tests"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    groups:
+      e2e-minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    labels:
+      - "dependencies"
+      - "testing"
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -44,3 +59,13 @@ updates:
     labels:
       - "dependencies"
       - "backend"
+
+  - package-ecosystem: "docker-compose"
+    directory: "/infrastructure"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
+      - "infrastructure"

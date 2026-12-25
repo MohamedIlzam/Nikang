@@ -1,0 +1,81 @@
+name: Security
+
+on:
+  pull_request:
+    branches: ["main", "feat/**"]
+  push:
+    branches: ["main", "feat/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret-scan:
+    name: Secret Scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository with full history
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned Gitleaks (v8.30.1, SHA-256 verified)
+        run: node scripts/security/run-gitleaks.mjs --install
+
+      - name: Scan commits with Gitleaks (redacted)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ]; then
+            echo "Scanning PR commit range ${PR_BASE_SHA}..${PR_HEAD_SHA}"
+            node scripts/security/run-gitleaks.mjs --mode=range --range="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "$ZERO_SHA" ]; then
+            echo "Scanning push commit range ${PUSH_BEFORE}..${PUSH_AFTER}"
+            node scripts/security/run-gitleaks.mjs --mode=range --range="${PUSH_BEFORE}..${PUSH_AFTER}"
+          else
+            echo "Scanning full repository history"
+            node scripts/security/run-gitleaks.mjs --mode=history
+          fi
+
+  sensitive-files-and-tests:
+    name: Sensitive File Policy & Safeguard Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install pinned Gitleaks (v8.30.1, SHA-256 verified)
+        run: node scripts/security/run-gitleaks.mjs --install
+
+      - name: Check tracked files against sensitive-file policy
+        run: node scripts/security/check-sensitive-files.mjs --mode=tracked
+
+      - name: Run security safeguard regression tests (synthetic fixtures)
+        run: node --test scripts/security/test-safeguards.mjs
+
+  dependency-review:
+    name: Dependency Review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Run Dependency Review (fail on high/critical)
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
