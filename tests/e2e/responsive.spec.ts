@@ -45,7 +45,7 @@ test("supports light/dark toggle and trilingual switching", async ({ page }) => 
   );
   expect(isDarkAfterToggle).not.toBe(isDarkAfterSecondToggle);
 
-  // Language switcher
+  // Language switcher (Sinhala + Tamil)
   const langBtn = page.getByRole("button", { name: /EN|සිං|தமிழ்|language/i }).first();
   if (await langBtn.isVisible().catch(() => false)) {
     await langBtn.click();
@@ -53,6 +53,18 @@ test("supports light/dark toggle and trilingual switching", async ({ page }) => 
     if (await siOption.isVisible().catch(() => false)) {
       await siOption.click();
       await expect(page.locator("body")).toContainText("බලන්න");
+    }
+
+    const langBtnTa = page.getByRole("button", { name: /EN|සිං|தமிழ்|language/i }).first();
+    await langBtnTa.click();
+    const taOption = page.getByText("தமிழ்").first();
+    if (await taOption.isVisible().catch(() => false)) {
+      await taOption.click();
+      await expect(page.locator("body")).toContainText("பார்க்க");
+      const overflowTa = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth
+      );
+      expect(overflowTa, "Horizontal overflow in Tamil layout").toBeLessThanOrEqual(2);
     }
   }
 });
