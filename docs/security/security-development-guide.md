@@ -72,14 +72,16 @@ The [`Security`](../../.github/workflows/security.yml) workflow runs on **all** 
 
 - **`Secret Scanning (Gitleaks)`:** Scans PR/push commit ranges (or full history on new branches/`workflow_dispatch`) with `--redact`.
 - **`Sensitive File Policy & Safeguard Tests`:** Runs `check-sensitive-files.mjs --mode=tracked` and `node --test scripts/security/test-safeguards.mjs`.
-- **`Dependency Review`:** Fails PRs introducing `high` or `critical` vulnerable dependencies (`actions/dependency-review-action`).
+- **`Dependency Vulnerability Scan (OSV-Scanner)`:** Runs pinned Google OSV-Scanner `v2.8.1` (`scripts/security/run-osv-scanner.mjs --scan`) across `frontend/package-lock.json`, `tests/package-lock.json`, and `backend/pom.xml` with strict exit codes. Uses only individual, time-boxed exceptions in `.osv-scanner.toml` (never blanket exclusions).
+- **`GitHub Dependency Review`:** Runs native `actions/dependency-review-action` (`fail-on-severity: high`) on pull requests with **no silent fallback**. Fails loudly if GitHub Dependency Graph is disabled or API permissions fail.
 
 Dependabot (`.github/dependabot.yml`) checks `npm` (`/frontend`, `/tests`), `maven` (`/backend`), `github-actions` (`/`), and `docker-compose` (`/infrastructure`) weekly.
 
 ### Tracked Dependency Advisories
 
-- **`tests/`:** `0` vulnerabilities (`npm audit --audit-level=high` passes cleanly).
-- **`frontend/`:** `2` advisories bundled with `next@15.5.31` — `postcss <=8.5.22` (`high`) and `next` (`moderate`). Both are resolved only by the breaking major upgrade to `next@16.5.3` (`npm audit fix --force` is intentionally **not** used); tracked for a dedicated framework upgrade PR.
+- **`tests/`:** `0` vulnerabilities.
+- **`frontend/`:** `4` advisories on bundled `postcss@8.4.31` inside `next@15.5.31` (`GHSA-6g55-p6wh-862q`, `GHSA-r28c-9q8g-f849`, `GHSA-fxqj-rqcc-2cmp`, `GHSA-qx2v-qp2m-jg93`). Temporarily time-boxed in `.osv-scanner.toml` until `2027-02-28`; remediation plan in [`docs/security/nextjs-16-migration-plan.md`](nextjs-16-migration-plan.md). Never run `npm audit fix --force`.
+- **`backend/` (`backend/pom.xml`):** Unsuppressed OSV-Scanner baseline reported **142 advisories** against `spring-boot-starter-parent:3.4.5` (including critical/high advisories in `spring-webmvc`, `tomcat-embed-core`, `netty-handler`, `spring-security-*`, and `spring-boot-autoconfigure`). `OSV-Scanner` intentionally **fails loudly** until Spring Boot is upgraded (latest compatible lines: `3.4.13`, `3.5.16`, or `4.0.11`) in a dedicated upgrade PR.
 
 ## 6. Maintainer Verification Checklist (GitHub Settings)
 
