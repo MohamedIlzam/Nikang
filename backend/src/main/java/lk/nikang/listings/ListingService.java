@@ -2,16 +2,17 @@ package lk.nikang.listings;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lk.nikang.categories.CategoryService;
 import lk.nikang.locations.LocationService;
 import lk.nikang.locations.TownEntity;
-import lk.nikang.locations.TownRepository;
 import lk.nikang.media.MediaService;
 import lk.nikang.media.PublishedMedia;
 import lk.nikang.shared.api.PageResponse;
@@ -37,7 +38,6 @@ public class ListingService {
     private final ListingSearchDao listingSearchDao;
     private final CategoryService categoryService;
     private final LocationService locationService;
-    private final TownRepository townRepository;
     private final UserService userService;
     private final MediaService mediaService;
 
@@ -46,7 +46,6 @@ public class ListingService {
         ListingSearchDao listingSearchDao,
         CategoryService categoryService,
         LocationService locationService,
-        TownRepository townRepository,
         UserService userService,
         MediaService mediaService
     ) {
@@ -54,9 +53,36 @@ public class ListingService {
         this.listingSearchDao = listingSearchDao;
         this.categoryService = categoryService;
         this.locationService = locationService;
-        this.townRepository = townRepository;
         this.userService = userService;
         this.mediaService = mediaService;
+    }
+
+    public boolean existsById(UUID listingId) {
+        return listingRepository.existsById(listingId);
+    }
+
+    public Optional<ListingEntity> findEntityById(UUID listingId) {
+        return listingRepository.findById(listingId);
+    }
+
+    public Optional<ListingEntity> findEntityForUpdate(UUID listingId) {
+        return listingRepository.findByIdForUpdate(listingId);
+    }
+
+    public List<ListingEntity> findOwnedEntities(UUID giverId) {
+        return listingRepository.findByGiverIdOrderByCreatedAtDesc(giverId);
+    }
+
+    public Map<UUID, ListingEntity> findEntitiesByIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return listingRepository.findAllById(ids).stream()
+            .collect(Collectors.toMap(ListingEntity::getId, l -> l));
+    }
+
+    public ListingEntity saveEntity(ListingEntity entity) {
+        return listingRepository.saveAndFlush(entity);
     }
 
     @Transactional(readOnly = true)
@@ -79,8 +105,7 @@ public class ListingService {
 
         Map<UUID, List<ListingImageDto>> imagesByListing = listingSearchDao.loadImagesByListingIds(listingIds);
         Map<UUID, PublicUserSummary> giversById = userService.findSummariesByIds(giverIds);
-        Map<String, TownEntity> townsByCode = townRepository.findAllById(townCodes).stream()
-            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> townsByCode = locationService.findTownsByCodes(townCodes);
 
         List<ListingResponse> content = result.rows().stream()
             .map(row -> toResponse(
@@ -104,8 +129,7 @@ public class ListingService {
             return List.of();
         }
         Set<String> townCodes = entities.stream().map(ListingEntity::getTownCode).collect(Collectors.toSet());
-        Map<String, TownEntity> townsByCode = townRepository.findAllById(townCodes).stream()
-            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> townsByCode = locationService.findTownsByCodes(townCodes);
         PublicUserSummary giver = userService.requireSummary(currentUser.id());
 
         return entities.stream()
@@ -116,7 +140,7 @@ public class ListingService {
     @Transactional(readOnly = true)
     public ListingResponse getById(UUID listingId, AuthenticatedUser viewer) {
         ListingEntity entity = requireListing(listingId);
-        TownEntity town = townRepository.findById(entity.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(entity.getTownCode()).orElse(null);
         PublicUserSummary giver = userService.requireSummary(entity.getGiverId());
 
         boolean isMine = viewer != null && viewer.id().equals(entity.getGiverId());
@@ -214,7 +238,7 @@ public class ListingService {
 
         ListingEntity saved = listingRepository.saveAndFlush(entity);
         scheduleOrphanCleanupAfterCommit(orphanedKeys);
-        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(saved.getTownCode()).orElse(null);
         PublicUserSummary giver = userService.requireSummary(currentUser.id());
         return toResponse(saved, town, giver, true, true);
     }
@@ -226,7 +250,7 @@ public class ListingService {
         entity.setStatus(nextStatus);
 
         ListingEntity saved = listingRepository.saveAndFlush(entity);
-        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(saved.getTownCode()).orElse(null);
         PublicUserSummary giver = userService.requireSummary(currentUser.id());
         return toResponse(saved, town, giver, true, true);
     }

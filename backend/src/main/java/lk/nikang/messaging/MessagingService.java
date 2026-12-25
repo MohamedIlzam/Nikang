@@ -14,9 +14,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lk.nikang.listings.ListingEntity;
-import lk.nikang.listings.ListingRepository;
+import lk.nikang.listings.ListingService;
+import lk.nikang.locations.LocationService;
 import lk.nikang.locations.TownEntity;
-import lk.nikang.locations.TownRepository;
 import lk.nikang.shared.api.PageResponse;
 import lk.nikang.shared.exception.BadRequestException;
 import lk.nikang.shared.exception.ForbiddenOperationException;
@@ -25,7 +25,7 @@ import lk.nikang.shared.security.AuthenticatedUser;
 import lk.nikang.users.PublicUserSummary;
 import lk.nikang.users.UserService;
 import lk.nikang.wanted.WantedRequestEntity;
-import lk.nikang.wanted.WantedRequestRepository;
+import lk.nikang.wanted.WantedService;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
@@ -42,9 +42,9 @@ public class MessagingService {
     private final ConversationRepository conversationRepository;
     private final ConversationParticipantRepository participantRepository;
     private final MessageRepository messageRepository;
-    private final ListingRepository listingRepository;
-    private final WantedRequestRepository wantedRepository;
-    private final TownRepository townRepository;
+    private final ListingService listingService;
+    private final WantedService wantedService;
+    private final LocationService locationService;
     private final UserService userService;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate requiresNewTx;
@@ -53,9 +53,9 @@ public class MessagingService {
         ConversationRepository conversationRepository,
         ConversationParticipantRepository participantRepository,
         MessageRepository messageRepository,
-        ListingRepository listingRepository,
-        WantedRequestRepository wantedRepository,
-        TownRepository townRepository,
+        ListingService listingService,
+        WantedService wantedService,
+        LocationService locationService,
         UserService userService,
         ApplicationEventPublisher eventPublisher,
         PlatformTransactionManager transactionManager
@@ -63,9 +63,9 @@ public class MessagingService {
         this.conversationRepository = conversationRepository;
         this.participantRepository = participantRepository;
         this.messageRepository = messageRepository;
-        this.listingRepository = listingRepository;
-        this.wantedRepository = wantedRepository;
-        this.townRepository = townRepository;
+        this.listingService = listingService;
+        this.wantedService = wantedService;
+        this.locationService = locationService;
         this.userService = userService;
         this.eventPublisher = eventPublisher;
         this.requiresNewTx = new TransactionTemplate(transactionManager);
@@ -104,22 +104,13 @@ public class MessagingService {
                 wantedIds.add(conv.getWantedRequestId());
             }
         }
-        Map<UUID, ListingEntity> listingsById = listingIds.isEmpty()
-            ? Map.of()
-            : listingRepository.findAllById(listingIds).stream()
-                .collect(Collectors.toMap(ListingEntity::getId, l -> l));
-        Map<UUID, WantedRequestEntity> wantedById = wantedIds.isEmpty()
-            ? Map.of()
-            : wantedRepository.findAllById(wantedIds).stream()
-                .collect(Collectors.toMap(WantedRequestEntity::getId, w -> w));
+        Map<UUID, ListingEntity> listingsById = listingService.findEntitiesByIds(listingIds);
+        Map<UUID, WantedRequestEntity> wantedById = wantedService.findEntitiesByIds(wantedIds);
 
         Set<String> townCodes = new HashSet<>();
         listingsById.values().forEach(l -> townCodes.add(l.getTownCode()));
         wantedById.values().forEach(w -> townCodes.add(w.getTownCode()));
-        Map<String, TownEntity> townsByCode = townCodes.isEmpty()
-            ? Map.of()
-            : townRepository.findAllById(townCodes).stream()
-                .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> townsByCode = locationService.findTownsByCodes(townCodes);
 
         List<ConversationDto> conversationDtos = new ArrayList<>(conversations.size());
         for (ConversationEntity conv : conversations) {
@@ -156,20 +147,20 @@ public class MessagingService {
         String itemTitle;
         String townName;
         if (request.listingId() != null) {
-            ListingEntity listing = listingRepository.findById(request.listingId())
+            ListingEntity listing = listingService.findEntityById(request.listingId())
                 .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
             type = ConversationType.REQUEST;
             defaultCounterpartId = listing.getGiverId();
             itemTitle = listing.getTitle();
-            townName = townRepository.findById(listing.getTownCode())
+            townName = locationService.findTown(listing.getTownCode())
                 .map(TownEntity::getName).orElse(listing.getTownCode());
         } else {
-            WantedRequestEntity wanted = wantedRepository.findById(request.wantedRequestId())
+            WantedRequestEntity wanted = wantedService.findEntityById(request.wantedRequestId())
                 .orElseThrow(() -> new ResourceNotFoundException("WANTED_NOT_FOUND", "Wanted request not found."));
             type = ConversationType.OFFER;
             defaultCounterpartId = wanted.getRequesterId();
             itemTitle = wanted.getTitle();
-            townName = townRepository.findById(wanted.getTownCode())
+            townName = locationService.findTown(wanted.getTownCode())
                 .map(TownEntity::getName).orElse(wanted.getTownCode());
         }
 

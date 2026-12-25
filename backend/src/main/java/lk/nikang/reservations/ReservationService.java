@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import lk.nikang.listings.ListingEntity;
 import lk.nikang.listings.ListingLifecycle;
-import lk.nikang.listings.ListingRepository;
+import lk.nikang.listings.ListingService;
 import lk.nikang.listings.ListingStatus;
 import lk.nikang.shared.exception.ConflictException;
 import lk.nikang.shared.exception.ForbiddenOperationException;
@@ -33,24 +33,24 @@ public class ReservationService {
 
     private final ItemRequestRepository itemRequestRepository;
     private final ReservationRepository reservationRepository;
-    private final ListingRepository listingRepository;
+    private final ListingService listingService;
     private final UserService userService;
 
     public ReservationService(
         ItemRequestRepository itemRequestRepository,
         ReservationRepository reservationRepository,
-        ListingRepository listingRepository,
+        ListingService listingService,
         UserService userService
     ) {
         this.itemRequestRepository = itemRequestRepository;
         this.reservationRepository = reservationRepository;
-        this.listingRepository = listingRepository;
+        this.listingService = listingService;
         this.userService = userService;
     }
 
     @Transactional
     public ItemRequestResponse submitRequest(AuthenticatedUser actor, UUID listingId, String note) {
-        ListingEntity listing = listingRepository.findById(listingId)
+        ListingEntity listing = listingService.findEntityById(listingId)
             .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
 
         if (listing.getGiverId().equals(actor.id())) {
@@ -101,7 +101,7 @@ public class ReservationService {
 
     @Transactional(readOnly = true)
     public List<ItemRequestResponse> listReceivedRequests(AuthenticatedUser actor) {
-        List<ListingEntity> ownedListings = listingRepository.findByGiverIdOrderByCreatedAtDesc(actor.id());
+        List<ListingEntity> ownedListings = listingService.findOwnedEntities(actor.id());
         if (ownedListings.isEmpty()) {
             return List.of();
         }
@@ -140,7 +140,7 @@ public class ReservationService {
     @Transactional
     public ReservationResponse acceptRequest(AuthenticatedUser actor, UUID requestId) {
         ItemRequestEntity request = requireRequest(requestId);
-        ListingEntity listing = listingRepository.findByIdForUpdate(request.getListingId())
+        ListingEntity listing = listingService.findEntityForUpdate(request.getListingId())
             .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
 
         if (!listing.getGiverId().equals(actor.id())) {
@@ -179,7 +179,7 @@ public class ReservationService {
         itemRequestRepository.saveAndFlush(request);
 
         listing.setStatus(ListingStatus.RESERVED);
-        listingRepository.saveAndFlush(listing);
+        listingService.saveEntity(listing);
 
         ReservationEntity reservation = new ReservationEntity(
             listing.getId(),
@@ -197,7 +197,7 @@ public class ReservationService {
     @Transactional
     public ItemRequestResponse declineRequest(AuthenticatedUser actor, UUID requestId) {
         ItemRequestEntity request = requireRequest(requestId);
-        ListingEntity listing = listingRepository.findById(request.getListingId())
+        ListingEntity listing = listingService.findEntityById(request.getListingId())
             .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
 
         if (!listing.getGiverId().equals(actor.id())) {
@@ -242,7 +242,7 @@ public class ReservationService {
             );
         }
 
-        ListingEntity listing = listingRepository.findByIdForUpdate(reservation.getListingId())
+        ListingEntity listing = listingService.findEntityForUpdate(reservation.getListingId())
             .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
 
         reservation.setStatus(ReservationStatus.CANCELLED);
@@ -256,7 +256,7 @@ public class ReservationService {
         if (listing.getStatus() == ListingStatus.RESERVED) {
             ListingLifecycle.assertTransition(listing.getStatus(), ListingStatus.AVAILABLE);
             listing.setStatus(ListingStatus.AVAILABLE);
-            listingRepository.saveAndFlush(listing);
+            listingService.saveEntity(listing);
         }
 
         return toReservationResponse(saved);
@@ -278,13 +278,13 @@ public class ReservationService {
             );
         }
 
-        ListingEntity listing = listingRepository.findByIdForUpdate(reservation.getListingId())
+        ListingEntity listing = listingService.findEntityForUpdate(reservation.getListingId())
             .orElseThrow(() -> new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found."));
 
         ListingLifecycle.assertTransition(listing.getStatus(), ListingStatus.COLLECTED);
         reservation.setStatus(ReservationStatus.COLLECTED);
         listing.setStatus(ListingStatus.COLLECTED);
-        listingRepository.saveAndFlush(listing);
+        listingService.saveEntity(listing);
         ReservationEntity saved = reservationRepository.saveAndFlush(reservation);
         return toReservationResponse(saved);
     }

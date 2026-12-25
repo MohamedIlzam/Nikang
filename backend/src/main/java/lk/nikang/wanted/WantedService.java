@@ -1,15 +1,16 @@
 package lk.nikang.wanted;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lk.nikang.categories.CategoryService;
 import lk.nikang.locations.LocationService;
 import lk.nikang.locations.TownEntity;
-import lk.nikang.locations.TownRepository;
 import lk.nikang.shared.api.PageResponse;
 import lk.nikang.shared.exception.ConflictException;
 import lk.nikang.shared.exception.ForbiddenOperationException;
@@ -30,7 +31,6 @@ public class WantedService {
     private final OfferRepository offerRepository;
     private final CategoryService categoryService;
     private final LocationService locationService;
-    private final TownRepository townRepository;
     private final UserService userService;
 
     public WantedService(
@@ -38,15 +38,25 @@ public class WantedService {
         OfferRepository offerRepository,
         CategoryService categoryService,
         LocationService locationService,
-        TownRepository townRepository,
         UserService userService
     ) {
         this.wantedRepository = wantedRepository;
         this.offerRepository = offerRepository;
         this.categoryService = categoryService;
         this.locationService = locationService;
-        this.townRepository = townRepository;
         this.userService = userService;
+    }
+
+    public Optional<WantedRequestEntity> findEntityById(UUID id) {
+        return wantedRepository.findById(id);
+    }
+
+    public Map<UUID, WantedRequestEntity> findEntitiesByIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return wantedRepository.findAllById(ids).stream()
+            .collect(Collectors.toMap(WantedRequestEntity::getId, w -> w));
     }
 
     @Transactional(readOnly = true)
@@ -88,8 +98,7 @@ public class WantedService {
             .map(WantedRequestEntity::getTownCode).collect(Collectors.toSet());
 
         Map<UUID, PublicUserSummary> requesters = userService.findSummariesByIds(requesterIds);
-        Map<String, TownEntity> towns = townRepository.findAllById(townCodes).stream()
-            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> towns = locationService.findTownsByCodes(townCodes);
 
         List<WantedRequestResponse> items = result.getContent().stream()
             .map(entity -> toWantedResponse(
@@ -109,7 +118,7 @@ public class WantedService {
     @Transactional(readOnly = true)
     public WantedRequestResponse getById(UUID id, AuthenticatedUser viewer) {
         WantedRequestEntity entity = requireWanted(id);
-        TownEntity town = townRepository.findById(entity.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(entity.getTownCode()).orElse(null);
         PublicUserSummary requester = userService.requireSummary(entity.getRequesterId());
         boolean isMine = viewer != null && viewer.id().equals(entity.getRequesterId());
         return toWantedResponse(entity, town, requester, isMine);
@@ -170,7 +179,7 @@ public class WantedService {
         }
 
         WantedRequestEntity saved = wantedRepository.saveAndFlush(entity);
-        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(saved.getTownCode()).orElse(null);
         PublicUserSummary requester = userService.requireSummary(actor.id());
         return toWantedResponse(saved, town, requester, true);
     }
@@ -216,8 +225,7 @@ public class WantedService {
             return List.of();
         }
         Set<String> townCodes = offers.stream().map(OfferEntity::getTownCode).collect(Collectors.toSet());
-        Map<String, TownEntity> towns = townRepository.findAllById(townCodes).stream()
-            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> towns = locationService.findTownsByCodes(townCodes);
         return offers.stream()
             .map(offer -> toOfferResponse(
                 offer,
@@ -238,8 +246,7 @@ public class WantedService {
 
         Map<UUID, String> wantedTitles = wantedRepository.findAllById(wantedIds).stream()
             .collect(Collectors.toMap(WantedRequestEntity::getId, WantedRequestEntity::getTitle));
-        Map<String, TownEntity> towns = townRepository.findAllById(townCodes).stream()
-            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
+        Map<String, TownEntity> towns = locationService.findTownsByCodes(townCodes);
 
         return offers.stream()
             .map(offer -> toOfferResponse(
@@ -264,7 +271,7 @@ public class WantedService {
         wanted.setStatus(WantedStatus.FULFILLED);
         OfferEntity saved = offerRepository.saveAndFlush(offer);
         wantedRepository.saveAndFlush(wanted);
-        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(saved.getTownCode()).orElse(null);
         return toOfferResponse(saved, wanted.getTitle(), town != null ? town.getName() : saved.getTownCode());
     }
 
@@ -277,7 +284,7 @@ public class WantedService {
         }
         offer.setStatus(OfferStatus.DECLINED);
         OfferEntity saved = offerRepository.saveAndFlush(offer);
-        TownEntity town = townRepository.findById(saved.getTownCode()).orElse(null);
+        TownEntity town = locationService.findTown(saved.getTownCode()).orElse(null);
         return toOfferResponse(saved, wanted.getTitle(), town != null ? town.getName() : saved.getTownCode());
     }
 

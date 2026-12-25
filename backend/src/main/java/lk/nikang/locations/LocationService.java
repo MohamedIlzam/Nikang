@@ -1,7 +1,10 @@
 package lk.nikang.locations;
 
+import java.util.Collection;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import lk.nikang.shared.exception.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +24,14 @@ public class LocationService {
         String trimmed = codeOrName.trim();
         return townRepository.findById(trimmed.toLowerCase(Locale.ROOT))
             .or(() -> townRepository.findByNameIgnoreCase(trimmed));
+    }
+
+    public Map<String, TownEntity> findTownsByCodes(Collection<String> codes) {
+        if (codes == null || codes.isEmpty()) {
+            return Map.of();
+        }
+        return townRepository.findAllById(codes).stream()
+            .collect(Collectors.toMap(TownEntity::getCode, t -> t));
     }
 
     public TownEntity requireTown(String codeOrName) {

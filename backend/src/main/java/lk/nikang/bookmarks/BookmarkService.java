@@ -2,7 +2,7 @@ package lk.nikang.bookmarks;
 
 import java.util.List;
 import java.util.UUID;
-import lk.nikang.listings.ListingRepository;
+import lk.nikang.listings.ListingService;
 import lk.nikang.shared.exception.ResourceNotFoundException;
 import lk.nikang.shared.security.AuthenticatedUser;
 import org.springframework.stereotype.Service;
@@ -12,11 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class BookmarkService {
 
     private final BookmarkRepository bookmarkRepository;
-    private final ListingRepository listingRepository;
+    private final ListingService listingService;
 
-    public BookmarkService(BookmarkRepository bookmarkRepository, ListingRepository listingRepository) {
+    public BookmarkService(BookmarkRepository bookmarkRepository, ListingService listingService) {
         this.bookmarkRepository = bookmarkRepository;
-        this.listingRepository = listingRepository;
+        this.listingService = listingService;
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +56,7 @@ public class BookmarkService {
     }
 
     private void ensureListingExists(UUID listingId) {
-        if (!listingRepository.existsById(listingId)) {
+        if (!listingService.existsById(listingId)) {
             throw new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found.");
         }
     }
