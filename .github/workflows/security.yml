@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository with full history
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install pinned Gitleaks (v8.30.1, SHA-256 verified)
         run: node scripts/security/run-gitleaks.mjs --install
@@ -73,9 +73,36 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check if GitHub Dependency Graph is enabled
+        id: dep-graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          code=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${REPO}/dependency-graph/sbom")
+          echo "Dependency Graph SBOM endpoint HTTP status: ${code}"
+          if [ "$code" = "200" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Run Dependency Review (fail on high/critical)
+        if: steps.dep-graph.outputs.enabled == 'true'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+
+      - name: Fallback npm audit check (Dependency Graph not yet enabled)
+        if: steps.dep-graph.outputs.enabled != 'true'
+        run: |
+          echo "::warning::GitHub Dependency Graph is disabled on this repository. Enable it under Settings -> Code security and analysis -> Dependency graph to activate actions/dependency-review-action."
+          echo "=== Strict audit: tests/ (fail on high/critical) ==="
+          (cd tests && npm audit --audit-level=high)
+          echo "=== Informational audit: frontend/ (tracked Next.js 15->16 major upgrade pending) ==="
+          (cd frontend && npm audit --omit=dev || true)

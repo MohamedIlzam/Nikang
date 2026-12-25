@@ -76,6 +76,11 @@ The [`Security`](../../.github/workflows/security.yml) workflow runs on **all** 
 
 Dependabot (`.github/dependabot.yml`) checks `npm` (`/frontend`, `/tests`), `maven` (`/backend`), `github-actions` (`/`), and `docker-compose` (`/infrastructure`) weekly.
 
+### Tracked Dependency Advisories
+
+- **`tests/`:** `0` vulnerabilities (`npm audit --audit-level=high` passes cleanly).
+- **`frontend/`:** `2` advisories bundled with `next@15.5.31` — `postcss <=8.5.22` (`high`) and `next` (`moderate`). Both are resolved only by the breaking major upgrade to `next@16.5.3` (`npm audit fix --force` is intentionally **not** used); tracked for a dedicated framework upgrade PR.
+
 ## 6. Maintainer Verification Checklist (GitHub Settings)
 
 Enable manually under **Repository → Settings**:
