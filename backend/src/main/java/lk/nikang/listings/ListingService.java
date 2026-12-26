@@ -17,6 +17,7 @@ import lk.nikang.media.MediaService;
 import lk.nikang.media.PublishedMedia;
 import lk.nikang.shared.api.PageResponse;
 import lk.nikang.shared.exception.BadRequestException;
+import lk.nikang.shared.exception.ConflictException;
 import lk.nikang.shared.exception.ForbiddenOperationException;
 import lk.nikang.shared.exception.ResourceNotFoundException;
 import lk.nikang.shared.security.AuthenticatedUser;
@@ -95,8 +96,11 @@ public class ListingService {
         int size = Math.clamp(query.size(), 1, 50);
         int page = Math.max(query.page(), 0);
         ListingSearchDao.SearchResultPage result = listingSearchDao.search(query, refTown);
+        int totalPages = result.totalElements() == 0L
+            ? 0
+            : (int) Math.ceil((double) result.totalElements() / size);
         if (result.rows().isEmpty()) {
-            return new PageResponse<>(List.of(), page, size, 0L, 0, false);
+            return new PageResponse<>(List.of(), page, size, result.totalElements(), totalPages, false);
         }
 
         List<UUID> listingIds = result.rows().stream().map(ListingSearchDao.ListingRow::id).toList();
@@ -117,7 +121,6 @@ public class ListingService {
             ))
             .toList();
 
-        int totalPages = (int) Math.ceil((double) result.totalElements() / size);
         boolean hasNext = page + 1 < totalPages;
         return new PageResponse<>(content, page, size, result.totalElements(), totalPages, hasNext);
     }
@@ -179,11 +182,14 @@ public class ListingService {
             trimToEmpty(request.pickupNotes())
         );
 
+        List<ListingImageEntity> promotedImages = List.of();
         if (request.images() != null && !request.images().isEmpty()) {
-            entity.replaceImages(buildImages(request.images(), currentUser.id()));
+            promotedImages = buildImages(request.images(), currentUser.id());
+            entity.replaceImages(promotedImages);
         }
 
         ListingEntity saved = listingRepository.saveAndFlush(entity);
+        scheduleRollbackCleanup(promotedImages.stream().map(ListingImageEntity::getObjectKey).toList());
         PublicUserSummary giver = userService.requireSummary(currentUser.id());
         return toResponse(saved, town, giver, true, true);
     }
@@ -249,6 +255,22 @@ public class ListingService {
     @Transactional
     public ListingResponse updateStatus(AuthenticatedUser currentUser, UUID listingId, ListingStatus nextStatus) {
         ListingEntity entity = requireOwnedListing(listingId, currentUser);
+        if (entity.getStatus() == ListingStatus.AVAILABLE
+            && nextStatus == ListingStatus.RESERVED
+            && entity.isExpired(Instant.now())) {
+            throw new ConflictException(
+                "LISTING_EXPIRED",
+                "This listing has expired and cannot be reserved."
+            );
+        }
+        if (entity.getStatus() == ListingStatus.RESERVED
+            && nextStatus != ListingStatus.RESERVED
+            && listingRepository.hasActiveReservation(entity.getId())) {
+            throw new ConflictException(
+                "ACTIVE_RESERVATION_EXISTS",
+                "Cancel or complete the active reservation before changing listing status."
+            );
+        }
         ListingLifecycle.assertTransition(entity.getStatus(), nextStatus);
         entity.setStatus(nextStatus);
 
@@ -291,25 +313,49 @@ public class ListingService {
             throw new BadRequestException("TOO_MANY_IMAGES", "At most 5 images are allowed per listing.");
         }
         List<ListingImageEntity> entities = new ArrayList<>(requests.size());
-        for (int i = 0; i < requests.size(); i++) {
-            CreateListingImageRequest req = requests.get(i);
-            PublishedMedia published = mediaService.publishStagedImage(
-                req.objectKey(),
-                userId,
-                req.contentType(),
-                req.sizeBytes()
-            );
-            entities.add(new ListingImageEntity(
-                published.objectKey(),
-                published.publicUrl(),
-                trimToEmpty(req.alt()),
-                published.contentType(),
-                published.sizeBytes(),
-                (short) i,
-                true
-            ));
+        try {
+            for (int i = 0; i < requests.size(); i++) {
+                CreateListingImageRequest req = requests.get(i);
+                PublishedMedia published = mediaService.publishStagedImage(
+                    req.objectKey(),
+                    userId,
+                    req.contentType(),
+                    req.sizeBytes()
+                );
+                entities.add(new ListingImageEntity(
+                    published.objectKey(),
+                    published.publicUrl(),
+                    trimToEmpty(req.alt()),
+                    published.contentType(),
+                    published.sizeBytes(),
+                    (short) i,
+                    true
+                ));
+            }
+            return entities;
+        } catch (RuntimeException ex) {
+            for (ListingImageEntity promoted : entities) {
+                mediaService.deleteObjectQuietly(promoted.getObjectKey());
+            }
+            throw ex;
         }
-        return entities;
+    }
+
+    private void scheduleRollbackCleanup(List<String> promotedKeys) {
+        if (promotedKeys == null || promotedKeys.isEmpty()
+            || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    for (String key : promotedKeys) {
+                        mediaService.deleteObjectQuietly(key);
+                    }
+                }
+            }
+        });
     }
 
     private void scheduleOrphanCleanupAfterCommit(List<String> candidateKeys) {

@@ -287,7 +287,24 @@ class ListingsIntegrationTest {
                 .with(csrf()))
             .andExpect(status().isForbidden());
 
-        // Owner transitions AVAILABLE -> COLLECTED, then COLLECTED -> AVAILABLE fails with 409
+        // Direct AVAILABLE -> COLLECTED is rejected; must go through RESERVED
+        mockMvc.perform(patch("/api/v1/listings/{id}/status", kandyListingId)
+                .with(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"COLLECTED\"}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+
+        // Owner transitions AVAILABLE -> RESERVED -> COLLECTED, then COLLECTED -> AVAILABLE fails with 409
+        mockMvc.perform(patch("/api/v1/listings/{id}/status", kandyListingId)
+                .with(owner)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"RESERVED\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("RESERVED"));
+
         mockMvc.perform(patch("/api/v1/listings/{id}/status", kandyListingId)
                 .with(owner)
                 .with(csrf())
@@ -303,6 +320,12 @@ class ListingsIntegrationTest {
                 .content("{\"status\":\"AVAILABLE\"}"))
             .andExpect(status().isConflict())
             .andExpect(jsonPath("$.code").value("INVALID_STATUS_TRANSITION"));
+
+        // Public search must never expose REMOVED or DRAFT listings, and preserves totalItems beyond last page
+        mockMvc.perform(get("/api/v1/listings").param("status", "REMOVED"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items").isEmpty())
+            .andExpect(jsonPath("$.totalItems").value(0));
 
         // Backdate an urgent listing deadline -> hidden from public browse & rejected on request
         MvcResult urgentCreate = mockMvc.perform(post("/api/v1/listings")

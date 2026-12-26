@@ -16,7 +16,7 @@ public final class ListingLifecycle {
             ListingStatus.AVAILABLE, ListingStatus.REMOVED
         ));
         ALLOWED_TRANSITIONS.put(ListingStatus.AVAILABLE, EnumSet.of(
-            ListingStatus.RESERVED, ListingStatus.COLLECTED, ListingStatus.EXPIRED, ListingStatus.REMOVED
+            ListingStatus.RESERVED, ListingStatus.EXPIRED, ListingStatus.REMOVED
         ));
         ALLOWED_TRANSITIONS.put(ListingStatus.RESERVED, EnumSet.of(
             ListingStatus.AVAILABLE, ListingStatus.COLLECTED, ListingStatus.EXPIRED, ListingStatus.REMOVED

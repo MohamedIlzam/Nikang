@@ -29,4 +29,13 @@ public interface ListingRepository extends JpaRepository<ListingEntity, UUID> {
 
     @Query(value = "SELECT COUNT(*) FROM listing_images WHERE object_key = :objectKey", nativeQuery = true)
     long countImageReferences(@Param("objectKey") String objectKey);
+
+    @Query(value = """
+        SELECT EXISTS (
+            SELECT 1 FROM reservations
+            WHERE listing_id = :listingId
+              AND status IN ('PENDING', 'CONFIRMED')
+        )
+        """, nativeQuery = true)
+    boolean hasActiveReservation(@Param("listingId") UUID listingId);
 }

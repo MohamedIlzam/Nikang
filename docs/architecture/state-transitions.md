@@ -14,7 +14,6 @@ stateDiagram-v2
   DRAFT --> AVAILABLE
   DRAFT --> REMOVED
   AVAILABLE --> RESERVED
-  AVAILABLE --> COLLECTED
   AVAILABLE --> EXPIRED
   AVAILABLE --> REMOVED
   RESERVED --> AVAILABLE
@@ -30,7 +29,7 @@ stateDiagram-v2
 | From | Allowed `To` States | Notes |
 | --- | --- | --- |
 | `DRAFT` | `AVAILABLE`, `REMOVED` | Cannot jump directly to `RESERVED` or `COLLECTED` |
-| `AVAILABLE` | `RESERVED`, `COLLECTED`, `EXPIRED`, `REMOVED` | `AVAILABLE → COLLECTED` allows owner direct completion without a platform reservation |
+| `AVAILABLE` | `RESERVED`, `EXPIRED`, `REMOVED` | Collection requires an active reservation (`confirmCollection`) |
 | `RESERVED` | `AVAILABLE`, `COLLECTED`, `EXPIRED`, `REMOVED` | `RESERVED → AVAILABLE` occurs when an active reservation is cancelled |
 | `EXPIRED` | `AVAILABLE`, `REMOVED` | Owner may relist with a valid state/deadline or remove |
 | `COLLECTED` | *(none — terminal)* | Implemented as terminal in `ListingLifecycle.java` |

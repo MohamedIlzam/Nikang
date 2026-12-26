@@ -26,5 +26,7 @@ class ListingLifecycleTest {
             .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> ListingLifecycle.assertTransition(ListingStatus.DRAFT, ListingStatus.RESERVED))
             .isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> ListingLifecycle.assertTransition(ListingStatus.AVAILABLE, ListingStatus.COLLECTED))
+            .isInstanceOf(ConflictException.class);
     }
 }

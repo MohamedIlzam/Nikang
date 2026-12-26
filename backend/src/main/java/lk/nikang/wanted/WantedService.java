@@ -260,7 +260,14 @@ public class WantedService {
     @Transactional
     public OfferResponse acceptOffer(AuthenticatedUser actor, UUID offerId) {
         OfferEntity offer = requireOffer(offerId);
-        WantedRequestEntity wanted = requireOwnedWanted(offer.getWantedRequestId(), actor);
+        WantedRequestEntity wanted = wantedRepository.findByIdForUpdate(offer.getWantedRequestId())
+            .orElseThrow(() -> new ResourceNotFoundException("WANTED_NOT_FOUND", "Wanted request not found."));
+        if (!wanted.getRequesterId().equals(actor.id())) {
+            throw new ForbiddenOperationException(
+                "NOT_WANTED_OWNER",
+                "Only the creator of this wanted request can perform this action."
+            );
+        }
         if (offer.getStatus() != OfferStatus.PENDING) {
             throw new ConflictException("OFFER_NOT_PENDING", "Only pending offers can be accepted.");
         }
