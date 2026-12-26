@@ -74,15 +74,15 @@ public final class ImageSanitizer {
     }
 
     /**
-     * Checks JPEG/PNG dimensions before full decoding to reject decompression bombs.
+     * Checks image dimensions before full decoding to reject decompression bombs.
      * Re-encodes JPEG/PNG via ImageIO to strip EXIF/GPS metadata.
-     * WebP bytes are validated by magic signature and returned as-is because
-     * the standard JDK ImageIO does not bundle a WebP encoder.
+     * For WebP, validates VP8/VP8L/VP8X dimensions and strips EXIF/XMP/ICCP RIFF chunks
+     * (standard JDK ImageIO does not bundle a WebP encoder).
      */
     public static byte[] stripMetadata(byte[] bytes, String contentType) {
         validateMagicBytes(bytes, contentType);
         if ("image/webp".equals(contentType)) {
-            return bytes;
+            return sanitizeWebp(bytes);
         }
         validateDimensions(bytes);
         try {
@@ -99,6 +99,128 @@ public final class ImageSanitizer {
         } catch (IOException ex) {
             throw new BadRequestException("IMAGE_PROCESSING_FAILED", "Failed to process image data.");
         }
+    }
+
+    private static byte[] sanitizeWebp(byte[] bytes) {
+        if (bytes.length < 20) {
+            throw new BadRequestException("INVALID_IMAGE_CONTENT", "WebP image is truncated or corrupted.");
+        }
+        ByteArrayOutputStream chunks = new ByteArrayOutputStream(bytes.length);
+        boolean dimensionsVerified = false;
+        int offset = 12;
+
+        while (offset + 8 <= bytes.length) {
+            String fourcc = new String(bytes, offset, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            long chunkSize = readUInt32LE(bytes, offset + 4);
+            long paddedSize = chunkSize + (chunkSize & 1L);
+            if (chunkSize < 0 || offset + 8L + paddedSize > bytes.length) {
+                throw new BadRequestException("INVALID_IMAGE_CONTENT", "WebP chunk length is invalid.");
+            }
+            int dataOffset = offset + 8;
+            int chunkSizeInt = (int) chunkSize;
+
+            if ("VP8X".equals(fourcc)) {
+                if (chunkSizeInt < 10) {
+                    throw new BadRequestException("INVALID_IMAGE_CONTENT", "Invalid VP8X header.");
+                }
+                int width = 1 + readUInt24LE(bytes, dataOffset + 4);
+                int height = 1 + readUInt24LE(bytes, dataOffset + 7);
+                assertSafeDimensions(width, height);
+                dimensionsVerified = true;
+
+                byte[] cleanChunk = new byte[8 + (int) paddedSize];
+                System.arraycopy(bytes, offset, cleanChunk, 0, cleanChunk.length);
+                // Clear ICC (0x20), EXIF (0x08), and XMP (0x04) metadata flags in VP8X
+                cleanChunk[8] = (byte) (cleanChunk[8] & ~0x2C);
+                chunks.writeBytes(cleanChunk);
+            } else if ("VP8 ".equals(fourcc)) {
+                if (chunkSizeInt < 10) {
+                    throw new BadRequestException("INVALID_IMAGE_CONTENT", "Invalid VP8 bitstream chunk.");
+                }
+                if ((bytes[dataOffset + 3] & 0xFF) == 0x9D
+                    && (bytes[dataOffset + 4] & 0xFF) == 0x01
+                    && (bytes[dataOffset + 5] & 0xFF) == 0x2A) {
+                    int width = readUInt16LE(bytes, dataOffset + 6) & 0x3FFF;
+                    int height = readUInt16LE(bytes, dataOffset + 8) & 0x3FFF;
+                    assertSafeDimensions(width, height);
+                    dimensionsVerified = true;
+                }
+                chunks.write(bytes, offset, 8 + (int) paddedSize);
+            } else if ("VP8L".equals(fourcc)) {
+                if (chunkSizeInt < 5 || (bytes[dataOffset] & 0xFF) != 0x2F) {
+                    throw new BadRequestException("INVALID_IMAGE_CONTENT", "Invalid VP8L bitstream chunk.");
+                }
+                int b1 = bytes[dataOffset + 1] & 0xFF;
+                int b2 = bytes[dataOffset + 2] & 0xFF;
+                int b3 = bytes[dataOffset + 3] & 0xFF;
+                int b4 = bytes[dataOffset + 4] & 0xFF;
+                int width = 1 + (((b2 & 0x3F) << 8) | b1);
+                int height = 1 + (((b4 & 0x0F) << 10) | (b3 << 2) | ((b2 & 0xC0) >> 6));
+                assertSafeDimensions(width, height);
+                dimensionsVerified = true;
+                chunks.write(bytes, offset, 8 + (int) paddedSize);
+            } else if ("EXIF".equals(fourcc) || "XMP ".equals(fourcc) || "ICCP".equals(fourcc)) {
+                // Drop metadata chunks to protect uploader privacy
+            } else {
+                chunks.write(bytes, offset, 8 + (int) paddedSize);
+            }
+
+            offset += 8 + (int) paddedSize;
+        }
+
+        if (!dimensionsVerified) {
+            throw new BadRequestException("INVALID_IMAGE_CONTENT", "WebP dimensions could not be verified.");
+        }
+
+        byte[] payload = chunks.toByteArray();
+        int riffSize = 4 + payload.length;
+        byte[] result = new byte[12 + payload.length];
+        result[0] = 'R';
+        result[1] = 'I';
+        result[2] = 'F';
+        result[3] = 'F';
+        writeUInt32LE(result, 4, riffSize);
+        result[8] = 'W';
+        result[9] = 'E';
+        result[10] = 'B';
+        result[11] = 'P';
+        System.arraycopy(payload, 0, result, 12, payload.length);
+        return result;
+    }
+
+    private static void assertSafeDimensions(int width, int height) {
+        if (width <= 0 || height <= 0) {
+            throw new BadRequestException("INVALID_IMAGE_CONTENT", "Image dimensions are invalid.");
+        }
+        if (width > MAX_DIMENSION_PX || height > MAX_DIMENSION_PX
+            || (long) width * height > MAX_TOTAL_PIXELS) {
+            throw new BadRequestException(
+                "IMAGE_DIMENSIONS_EXCEEDED",
+                "Image dimensions exceed allowed safety limits."
+            );
+        }
+    }
+
+    private static int readUInt16LE(byte[] b, int off) {
+        return (b[off] & 0xFF) | ((b[off + 1] & 0xFF) << 8);
+    }
+
+    private static int readUInt24LE(byte[] b, int off) {
+        return (b[off] & 0xFF) | ((b[off + 1] & 0xFF) << 8) | ((b[off + 2] & 0xFF) << 16);
+    }
+
+    private static long readUInt32LE(byte[] b, int off) {
+        return (b[off] & 0xFFL)
+            | ((b[off + 1] & 0xFFL) << 8)
+            | ((b[off + 2] & 0xFFL) << 16)
+            | ((b[off + 3] & 0xFFL) << 24);
+    }
+
+    private static void writeUInt32LE(byte[] b, int off, int value) {
+        b[off] = (byte) (value & 0xFF);
+        b[off + 1] = (byte) ((value >>> 8) & 0xFF);
+        b[off + 2] = (byte) ((value >>> 16) & 0xFF);
+        b[off + 3] = (byte) ((value >>> 24) & 0xFF);
     }
 
     private static void validateDimensions(byte[] bytes) {

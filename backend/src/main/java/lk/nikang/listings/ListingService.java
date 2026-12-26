@@ -140,10 +140,13 @@ public class ListingService {
     @Transactional(readOnly = true)
     public ListingResponse getById(UUID listingId, AuthenticatedUser viewer) {
         ListingEntity entity = requireListing(listingId);
+        boolean isMine = viewer != null && viewer.id().equals(entity.getGiverId());
+        if (!isMine && (entity.getStatus() == ListingStatus.DRAFT || entity.getStatus() == ListingStatus.REMOVED)) {
+            throw new ResourceNotFoundException("LISTING_NOT_FOUND", "Listing not found.");
+        }
         TownEntity town = locationService.findTown(entity.getTownCode()).orElse(null);
         PublicUserSummary giver = userService.requireSummary(entity.getGiverId());
 
-        boolean isMine = viewer != null && viewer.id().equals(entity.getGiverId());
         boolean canViewPrivateHandover = isMine
             || (viewer != null && listingRepository.isAcceptedRequester(entity.getId(), viewer.id()));
 

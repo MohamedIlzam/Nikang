@@ -28,13 +28,43 @@ class ImageSanitizerTest {
     }
 
     @Test
-    void acceptsValidWebpMagicSignature() {
-        byte[] webpHeader = new byte[] {
-            'R', 'I', 'F', 'F', 0x24, 0x00, 0x00, 0x00,
-            'W', 'E', 'B', 'P', 'V', 'P', '8', ' '
-        };
-        byte[] result = ImageSanitizer.stripMetadata(webpHeader, "image/webp");
-        assertThat(result).isEqualTo(webpHeader);
+    void sanitizesWebpStrippingMetadataAndRejectsOversizedDimensions() {
+        byte[] validWebp = buildVp8xWebp(16, 16, true);
+        byte[] sanitized = ImageSanitizer.stripMetadata(validWebp, "image/webp");
+        String asAscii = new String(sanitized, java.nio.charset.StandardCharsets.US_ASCII);
+        assertThat(asAscii).startsWith("RIFF").contains("WEBP").contains("VP8X");
+        assertThat(asAscii).doesNotContain("EXIF").doesNotContain("XMP ");
+        assertThat(sanitized[20] & 0x2C).isZero();
+
+        byte[] bombWebp = buildVp8xWebp(7000, 16, false);
+        assertThatThrownBy(() -> ImageSanitizer.stripMetadata(bombWebp, "image/webp"))
+            .isInstanceOf(BadRequestException.class)
+            .hasMessageContaining("dimensions");
+    }
+
+    private byte[] buildVp8xWebp(int width, int height, boolean includeExif) {
+        ByteArrayOutputStream payload = new ByteArrayOutputStream();
+        // VP8X chunk (10 bytes data)
+        payload.writeBytes(new byte[] {'V', 'P', '8', 'X', 10, 0, 0, 0});
+        byte flags = includeExif ? (byte) 0x0C : (byte) 0x00; // EXIF + XMP
+        int wm1 = width - 1;
+        int hm1 = height - 1;
+        payload.writeBytes(new byte[] {
+            flags, 0, 0, 0,
+            (byte) (wm1 & 0xFF), (byte) ((wm1 >> 8) & 0xFF), (byte) ((wm1 >> 16) & 0xFF),
+            (byte) (hm1 & 0xFF), (byte) ((hm1 >> 8) & 0xFF), (byte) ((hm1 >> 16) & 0xFF)
+        });
+        if (includeExif) {
+            payload.writeBytes(new byte[] {'E', 'X', 'I', 'F', 4, 0, 0, 0, 'G', 'P', 'S', '!'});
+            payload.writeBytes(new byte[] {'X', 'M', 'P', ' ', 4, 0, 0, 0, 'x', 'm', 'p', '!'});
+        }
+        byte[] body = payload.toByteArray();
+        ByteBuffer buf = ByteBuffer.allocate(12 + body.length).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buf.put(new byte[] {'R', 'I', 'F', 'F'});
+        buf.putInt(4 + body.length);
+        buf.put(new byte[] {'W', 'E', 'B', 'P'});
+        buf.put(body);
+        return buf.array();
     }
 
     @Test

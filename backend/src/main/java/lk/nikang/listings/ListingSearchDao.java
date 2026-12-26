@@ -52,6 +52,9 @@ class ListingSearchDao {
         MapSqlParameterSource params = new MapSqlParameterSource();
 
         ListingStatus effectiveStatus = query.status() != null ? query.status() : ListingStatus.AVAILABLE;
+        if (effectiveStatus == ListingStatus.DRAFT || effectiveStatus == ListingStatus.REMOVED) {
+            return new SearchResultPage(List.of(), 0L);
+        }
         params.addValue("status", effectiveStatus.name());
         if (effectiveStatus == ListingStatus.AVAILABLE) {
             where.append(" AND (l.deadline_at IS NULL OR l.deadline_at > NOW()) ");

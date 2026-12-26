@@ -164,9 +164,19 @@ public class MessagingService {
                 .map(TownEntity::getName).orElse(wanted.getTownCode());
         }
 
-        UUID counterpartId = request.counterpartUserId() != null
-            ? request.counterpartUserId()
-            : defaultCounterpartId;
+        UUID counterpartId;
+        if (request.counterpartUserId() != null) {
+            boolean isContextOwner = actor.id().equals(defaultCounterpartId);
+            if (!isContextOwner && !request.counterpartUserId().equals(defaultCounterpartId)) {
+                throw new ForbiddenOperationException(
+                    "INVALID_CONVERSATION_COUNTERPART",
+                    "Only the listing or wanted-request owner can choose a different conversation counterpart."
+                );
+            }
+            counterpartId = request.counterpartUserId();
+        } else {
+            counterpartId = defaultCounterpartId;
+        }
         if (counterpartId.equals(actor.id())) {
             throw new BadRequestException(
                 "CANNOT_MESSAGE_SELF",
