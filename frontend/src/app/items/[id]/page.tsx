@@ -32,6 +32,7 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
   const {
     items,
     myItems,
+    requestedItems,
     isLoading,
     isSaved,
     toggleSave,
@@ -119,6 +120,9 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
 
   const saved = isSaved(item.id);
   const requested = hasRequestedItem(item.id);
+  const isAcceptedRequester = requestedItems.some(
+    (entry) => entry.itemId === item.id && entry.status === "ACCEPTED"
+  );
   const effectiveStatus = getEffectiveListingStatus(item);
   const badge = getListingBadgeInfo(item);
   const canRequest = canRequestListing(item);
@@ -379,7 +383,7 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                   {item.giver.role})
                 </span>
               </span>
-              {requested || item.isMine ? (
+              {isAcceptedRequester || item.isMine ? (
                 <>
                   <p className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
                     {item.privateHandover.pickupNotes}
@@ -391,8 +395,8 @@ export default function ItemDetailPage(_props: ItemDetailPageProps) {
                 </>
               ) : (
                 <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  Exact handover spot and pickup window are revealed once you
-                  send a request and coordinate with {item.giver.displayName}.
+                  Exact handover spot and pickup window are revealed once{" "}
+                  {item.giver.displayName} accepts your request.
                 </p>
               )}
             </div>

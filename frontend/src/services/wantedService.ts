@@ -12,10 +12,31 @@ import type {
   WantedRequest,
 } from "@/types/marketplace";
 
+export interface WantedListParams {
+  readonly q?: string;
+  readonly category?: string;
+  readonly town?: string;
+  readonly page?: number;
+  readonly size?: number;
+}
+
 export const wantedService = {
-  async list(): Promise<readonly WantedRequest[]> {
+  async list(params: WantedListParams = {}): Promise<readonly WantedRequest[]> {
     if (getRuntimeConfig().dataMode === "api") {
-      const page = await apiRequest<PageResponse<WantedRequest>>("/wanted-requests");
+      const search = new URLSearchParams();
+      if (params.q?.trim()) search.set("q", params.q.trim());
+      if (params.category && params.category !== "all") {
+        search.set("category", params.category);
+      }
+      if (params.town && params.town !== "All") {
+        search.set("town", params.town);
+      }
+      if (params.page !== undefined) search.set("page", String(params.page));
+      search.set("size", String(params.size ?? 50));
+      const qs = search.toString();
+      const page = await apiRequest<PageResponse<WantedRequest>>(
+        `/wanted-requests${qs ? `?${qs}` : ""}`
+      );
       return page.items;
     }
     assertMockHealthy();

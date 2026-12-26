@@ -140,13 +140,13 @@ test.describe("Marketplace regression suite", () => {
       const availRes = await pageB.request.get(`${API_URL}/listings?status=AVAILABLE&size=50`);
       expect(availRes.status()).toBe(200);
       const availBody = (await availRes.json()) as {
-        items: Array<{ urgentDeadline?: string | null; status: string }>;
+        items: Array<{ deadlineAt?: string | null; status: string }>;
       };
       const nowMs = Date.now();
       expect(Array.isArray(availBody.items)).toBe(true);
       for (const item of availBody.items) {
-        if (item.urgentDeadline) {
-          expect(Date.parse(item.urgentDeadline)).toBeGreaterThan(nowMs);
+        if (item.deadlineAt) {
+          expect(Date.parse(item.deadlineAt)).toBeGreaterThan(nowMs);
         }
       }
 

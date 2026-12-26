@@ -102,8 +102,12 @@ export const requestService = {
               "Hi! I would love to collect this free item if it is still available.",
           },
         });
-      } catch {
-        // Request succeeded even if opening conversation fails.
+      } catch (err) {
+        // Request is already committed server-side; surface failure for visibility instead of swallowing silently.
+        console.warn(
+          "Item request created, but opening the initial conversation failed.",
+          err instanceof Error ? err.message : err
+        );
       }
       return { submission, message, bubble: null };
     }
