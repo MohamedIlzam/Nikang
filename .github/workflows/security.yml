@@ -93,3 +93,5 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          # Bundled postcss@8.4.31 inside next@15.5.31 (latest 15.x); tracked in docs/security/nextjs-16-migration-plan.md (review by 2027-02-28)
+          allow-ghsas: GHSA-6g55-p6wh-862q,GHSA-r28c-9q8g-f849

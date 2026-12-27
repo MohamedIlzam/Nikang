@@ -22,6 +22,9 @@
         <spring-modulith.version>2.0.10</spring-modulith.version>
         <springdoc.version>3.0.3</springdoc.version>
         <aws-sdk.version>2.61.7</aws-sdk.version>
+        <!-- Remediate GHSA-72q8-9rgw-5g6j, GHSA-hjcp-jmpx-g3qm, GHSA-hf6x-8p5f-cgmf, GHSA-v3jc-474w-2wm6 until Spring Boot 4.0.x BOM bumps them -->
+        <httpclient5.version>5.6.4</httpclient5.version>
+        <httpcore5.version>5.4.3</httpcore5.version>
     </properties>
 
     <dependencyManagement>
