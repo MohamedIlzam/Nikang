@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    locations:
+      - classpath:db/migration
+
+server:
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+nikang:
+  media:
+    endpoint: ${S3_ENDPOINT}
+    public-base-url: ${S3_PUBLIC_BASE_URL}
+    access-key: ${S3_ACCESS_KEY}
+    secret-key: ${S3_SECRET_KEY}
+
+springdoc:
+  api-docs:
+    enabled: ${OPENAPI_ENABLED:false}
+  swagger-ui:
+    enabled: ${OPENAPI_ENABLED:false}
+
+logging:
+  level:
+    root: INFO
+    lk.nikang: INFO

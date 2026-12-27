@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest an improvement aligned with Nikang's zero-cost sharing mission
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What user or community need does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Keep proposals minimal and compatible with the current Next.js frontend or planned Phase 1 Spring Boot backend.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - frontend
+        - docs
+        - accessibility
+        - localization
+        - testing
+        - backend (Phase 1 proposal)
+    validations:
+      required: true
+  - type: checkboxes
+    id: alignment
+    attributes:
+      label: Mission alignment
+      options:
+        - label: This proposal strictly preserves Nikang's 100% free, zero-money policy (no selling, fees, bidding, or barter).
+          required: true
+        - label: I checked ROADMAP.md and docs/contributing/issue-backlog.md first.
+          required: true

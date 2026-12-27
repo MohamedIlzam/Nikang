@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Saviya — Free Community Sharing Marketplace · Sri Lanka</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" src="../../tailwind.config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Radio+Canada+Big:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col">
+
+    <!-- Shared Top Navigation Shell -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest border-b border-light-outline-variant/60">
+      <div class="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-6">
+        <!-- Brand & Location -->
+        <div class="flex items-center gap-6">
+          <a href="#top" class="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary rounded-md">
+            <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">volunteer_activism</span>
+            </span>
+            <div class="flex flex-col">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface leading-none">Saviya</span>
+              <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-primary">100% Free · Sri Lanka</span>
+            </div>
+          </a>
+
+          <!-- Primary Nav -->
+          <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-1">
+            <a href="#marketplace" aria-current="page" class="px-3.5 py-2 rounded-full bg-light-surface-variant text-light-primary font-body text-label-lg">
+              <span data-design-text-token="label-lg">Browse Free Items</span>
+            </a>
+            <a href="#wanted-requests" class="px-3.5 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors font-body text-label-lg">
+              <span data-design-text-token="label-lg">Wanted Requests</span>
+            </a>
+            <a href="#activity" class="px-3.5 py-2 rounded-full text-light-on-surface-variant hover:bg-light-surface-container-low hover:text-light-on-surface transition-colors font-body text-label-lg">
+              <span data-design-text-token="label-lg">My Activity</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- Right Global Actions -->
+        <div class="flex items-center gap-3">
+          <!-- Language Switcher -->
+          <div class="hidden sm:inline-flex items-center bg-light-surface-container-low rounded-full p-0.5 border border-light-outline-variant/50" role="group" aria-label="Language selector">
+            <button type="button" data-lang="en" class="lang-btn px-2.5 py-1 rounded-full bg-light-surface-container-lowest text-light-primary shadow-sm font-body text-label-sm">EN</button>
+            <button type="button" data-lang="si" class="lang-btn px-2.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface font-body text-label-sm">සිං</button>
+            <button type="button" data-lang="ta" class="lang-btn px-2.5 py-1 rounded-full text-light-on-surface-variant hover:text-light-on-surface font-body text-label-sm">தமிழ்</button>
+          </div>
+
+          <!-- Saved Items -->
+          <button
+            data-component-id="button-icon"
+            data-component-type="button"
+            data-component-variant="icon"
+            type="button"
+            aria-label="Saved items (3)"
+            class="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark</span>
+            <span id="saved-count-badge" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-light-secondary text-light-on-secondary tabular-nums font-mono text-label-sm">3</span>
+          </button>
+
+          <!-- Give Away CTA -->
+          <button
+            data-component-id="button-with-icon"
+            data-component-type="button"
+            data-component-variant="with-icon"
+            type="button"
+            class="shrink-0 inline-flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 transition-colors duration-state-change"
+          >
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+            <span data-design-text-token="label-lg" class="font-body text-label-lg whitespace-nowrap" id="cta-give-away">Give Away an Item</span>
+          </button>
+
+          <!-- Guest Sign In -->
+          <button
+            data-component-id="button-secondary"
+            data-component-type="button"
+            data-component-variant="secondary"
+            type="button"
+            class="hidden md:inline-flex items-center justify-center px-4 py-2.5 rounded-full bg-light-surface-container-lowest text-light-primary border border-light-outline-variant hover:bg-light-surface-container-low transition-colors duration-state-change"
+          >
+            <span data-design-text-token="label-lg" class="font-body text-label-lg">Sign in</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1">
+      <!-- Centered Tabbed Discovery Hub Hero -->
+      <section class="bg-light-surface-container-low border-b border-light-outline-variant/50 py-10 px-6">
+        <div class="max-w-4xl mx-auto flex flex-col items-center text-center gap-6">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-success-container text-on-success-container">
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">verified</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Zero-cost community sharing · No buying, selling, or bidding</span>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <h1 id="hero-title" data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg text-light-on-surface text-balance">
+              Share what you don't need. Find what helps today.
+            </h1>
+            <p id="hero-subtitle" data-component-id="typography-body" data-component-type="typography" data-component-variant="body" data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface-variant text-pretty max-w-2xl mx-auto">
+              Browse free items offered by neighbours, students, and families across Sri Lanka—or post a wanted request when you can't find what you need.
+            </p>
+          </div>
+
+          <!-- Segmented Toggle: Available Items vs Wanted Requests -->
+          <div class="inline-flex items-center p-1 rounded-full bg-light-surface-container-high border border-light-outline-variant/60" role="tablist" aria-label="Marketplace mode">
+            <button type="button" role="tab" aria-selected="true" id="tab-available" class="px-5 py-2 rounded-full bg-light-primary text-light-on-primary font-body text-label-lg transition-colors">
+              <span data-design-text-token="label-lg">Available Items (248)</span>
+            </button>
+            <button type="button" role="tab" aria-selected="false" id="tab-wanted" class="px-5 py-2 rounded-full text-light-on-surface-variant hover:text-light-on-surface font-body text-label-lg transition-colors">
+              <span data-design-text-token="label-lg">Wanted Requests (42)</span>
+            </button>
+          </div>
+
+          <!-- Search + Location & Radius Bar -->
+          <div class="w-full relative">
+            <form
+              data-component-id="searchbar-with-suggestions"
+              data-component-type="searchbar"
+              data-component-variant="with-suggestions"
+              role="search"
+              class="w-full bg-light-surface-container-lowest border border-light-outline-variant rounded-lg p-2 shadow-sm flex flex-col md:flex-row items-stretch md:items-center gap-2 focus-within:border-light-primary focus-within:ring-2 focus-within:ring-light-primary/20"
+            >
+              <!-- Keyword Input -->
+              <div class="flex-1 flex items-center gap-2 px-3">
+                <span class="material-symbols-outlined text-light-on-surface-variant text-[20px]" aria-hidden="true">search</span>
+                <input
+                  id="marketplace-search"
+                  type="search"
+                  aria-label="Search items by name or keyword"
+                  placeholder="Search Casio calculator, study table, textbooks, rice cooker..."
+                  role="combobox"
+                  aria-expanded="false"
+                  aria-autocomplete="list"
+                  aria-controls="search-suggestions-dropdown"
+                  class="w-full border-0 bg-transparent font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-variant focus:ring-0 py-2"
+                />
+              </div>
+
+              <!-- Location & Radius Picker -->
+              <div class="flex items-center gap-2 border-t md:border-t-0 md:border-l border-light-outline-variant/60 pt-2 md:pt-0 md:pl-3 px-2">
+                <span class="material-symbols-outlined text-light-primary text-[20px]" aria-hidden="true">location_on</span>
+                <label for="location-select" class="sr-only">Location</label>
+                <select id="location-select" class="border-0 bg-transparent font-body text-label-lg text-light-on-surface focus:ring-0 py-1.5 pr-6">
+                  <option value="Kandy" selected>Kandy</option>
+                  <option value="Colombo">Colombo</option>
+                  <option value="Peradeniya">Peradeniya</option>
+                  <option value="Malabe">Malabe</option>
+                  <option value="Wattegama">Wattegama</option>
+                  <option value="Gampaha">Gampaha</option>
+                  <option value="Galle">Galle</option>
+                  <option value="Jaffna">Jaffna</option>
+                  <option value="Kurunegala">Kurunegala</option>
+                </select>
+                <label for="radius-select" class="sr-only">Search radius</label>
+                <select id="radius-select" class="border-0 bg-light-surface-container-low rounded-full font-mono text-mono-md text-light-on-surface-variant focus:ring-0 py-1 px-3">
+                  <option value="5">5 km</option>
+                  <option value="15" selected>15 km</option>
+                  <option value="30">30 km</option>
+                  <option value="all">Islandwide</option>
+                </select>
+              </div>
+
+              <!-- Submit -->
+              <button type="submit" class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-md bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors shrink-0">
+                <span data-design-text-token="label-lg" class="font-body text-label-lg">Search</span>
+              </button>
+            </form>
+
+            <!-- Search Suggestions Dropdown (toggled on focus) -->
+            <div id="search-suggestions-dropdown" hidden class="absolute left-0 right-0 mt-2 bg-light-surface-container-lowest border border-light-outline-variant rounded-lg shadow-lg p-4 text-left z-20">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <p data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant mb-2">Recent searches</p>
+                  <ul class="flex flex-col gap-1">
+                    <li><button type="button" class="suggestion-btn w-full text-left px-3 py-2 rounded-sm hover:bg-light-surface-container-low flex items-center gap-2 font-body text-body-md text-light-on-surface"><span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">history</span>Casio scientific calculator</button></li>
+                    <li><button type="button" class="suggestion-btn w-full text-left px-3 py-2 rounded-sm hover:bg-light-surface-container-low flex items-center gap-2 font-body text-body-md text-light-on-surface"><span class="material-symbols-outlined text-[18px] text-light-on-surface-variant" aria-hidden="true">history</span>Wooden study table</button></li>
+                  </ul>
+                </div>
+                <div>
+                  <p data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant mb-2">Popular in Sri Lanka</p>
+                  <ul class="flex flex-col gap-1">
+                    <li><button type="button" class="suggestion-btn w-full text-left px-3 py-2 rounded-sm hover:bg-light-surface-container-low flex items-center gap-2 font-body text-body-md text-light-on-surface"><span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">trending_up</span>University textbooks (Engineering / Science)</button></li>
+                    <li><button type="button" class="suggestion-btn w-full text-left px-3 py-2 rounded-sm hover:bg-light-surface-container-low flex items-center gap-2 font-body text-body-md text-light-on-surface"><span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">trending_up</span>Dell computer monitor</button></li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Secondary Quick Actions -->
+          <div class="flex flex-wrap items-center justify-center gap-3 text-body-md text-light-on-surface-variant">
+            <span data-design-text-token="body-md" class="font-body text-body-md">Can't find what you need?</span>
+            <button
+              data-component-id="button-secondary"
+              data-component-type="button"
+              data-component-variant="secondary"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-light-surface-container-lowest text-light-secondary border border-light-outline-variant hover:bg-light-surface-container-high transition-colors"
+            >
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">campaign</span>
+              <span data-design-text-token="label-md" class="font-body text-label-md">Create a Wanted Request</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Category Explorer Strip -->
+      <section class="max-w-7xl mx-auto px-6 py-6 border-b border-light-outline-variant/40" aria-label="Product categories">
+        <div class="flex items-center justify-between gap-4 mb-4">
+          <h2 data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Explore categories</h2>
+          <span data-design-text-token="label-md" class="font-body text-label-md text-light-primary">14 categories · All free</span>
+        </div>
+        <div class="flex items-center gap-2.5 overflow-x-auto pb-2" id="category-strip">
+          <button type="button" data-category="all" aria-pressed="true" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-primary text-light-on-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">apps</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">All Items</span>
+          </button>
+          <button type="button" data-category="electronics" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">devices</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Electronics</span>
+          </button>
+          <button type="button" data-category="computers" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">computer</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Computers &amp; Accessories</span>
+          </button>
+          <button type="button" data-category="furniture" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">chair</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Furniture</span>
+          </button>
+          <button type="button" data-category="books" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">menu_book</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Books &amp; Education</span>
+          </button>
+          <button type="button" data-category="kitchen" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">kitchen</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Home &amp; Kitchen</span>
+          </button>
+          <button type="button" data-category="sports" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">pedal_bike</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Sports &amp; Hobbies</span>
+          </button>
+          <button type="button" data-category="repairable" aria-pressed="false" class="cat-chip shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant hover:border-light-primary transition-colors">
+            <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">build</span>
+            <span data-design-text-token="label-md" class="font-body text-label-md">Repairable &amp; Broken</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- AVAILABLE ITEMS VIEW -->
+      <div id="available-view">
+        <!-- Urgent Pickups Section -->
+        <section class="max-w-7xl mx-auto px-6 py-8">
+          <div class="flex items-center justify-between gap-4 mb-5">
+            <div class="flex items-center gap-2.5">
+              <span class="material-symbols-outlined text-urgent text-[24px]" aria-hidden="true">schedule</span>
+              <div>
+                <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Urgent pickups near Kandy</h2>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Items that need to be collected within 48 hours</p>
+              </div>
+            </div>
+            <a href="#all-items" class="font-body text-label-lg text-light-primary hover:underline">View all urgent</a>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            <!-- Urgent Card 1 -->
+            <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_table_fan.jpg" alt="White electric table fan on a wooden side table" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-urgent-container text-on-urgent-container">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">timer</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm">Collect Today</span>
+                </span>
+                <button type="button" aria-label="Save Electric Table Fan" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">12" Electric Table Fan (3-Speed)</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Good condition · Moving out tomorrow</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Kandy · <span class="font-mono tabular-nums">1.2 km</span></span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-success">Free</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Urgent Card 2 -->
+            <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_study_table.jpg" alt="Teak wooden study table in a bright room" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-urgent-container text-on-urgent-container">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">timer</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm">Collect by Dec 24</span>
+                </span>
+                <button type="button" aria-label="Save Wooden Study Table" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Wooden Study Table with Drawer</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Sturdy teak · Minor surface scratches</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Peradeniya · <span class="font-mono tabular-nums">2.5 km</span></span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-success">Free</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Urgent Card 3 -->
+            <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_rice_cooker.jpg" alt="White and stainless steel electric rice cooker" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-urgent-container text-on-urgent-container">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">timer</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm">Collect by Dec 23</span>
+                </span>
+                <button type="button" aria-label="Save Rice Cooker" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">1.8L Electric Rice Cooker</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Working well · Includes inner pot</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Wattegama · <span class="font-mono tabular-nums">6.4 km</span></span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-success">Free</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Recently Added & Nearby Items Grid -->
+        <section id="all-items" class="max-w-7xl mx-auto px-6 py-8">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Recently added &amp; nearby</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Available now · Pick up directly from neighbours</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface-variant">Sort by:</span>
+              <select aria-label="Sort items" class="rounded-full border border-light-outline-variant bg-light-surface-container-lowest font-body text-label-md text-light-on-surface py-1.5 px-3.5 focus:border-light-primary focus:ring-light-primary">
+                <option>Newest first</option>
+                <option>Nearest first (km)</option>
+                <option>Collection deadline</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch" id="items-grid">
+            <!-- Item 1 -->
+            <article data-cat="books" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_calculator.jpg" alt="Black Casio scientific calculator on wooden desk" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Casio scientific calculator" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Casio fx-991EX Scientific Calculator</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Like New · Posted 45m ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Peradeniya · <span class="font-mono tabular-nums">1.8 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 2 -->
+            <article data-cat="computers" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_monitor.jpg" alt="Used Dell 22-inch computer monitor on desk" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Dell 22 inch monitor" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Used Dell 22" IPS Monitor</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Good · VGA &amp; HDMI · 2h ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Colombo 05 · <span class="font-mono tabular-nums">3.1 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 3 -->
+            <article data-cat="books" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_textbooks.jpg" alt="Stack of university physics and mathematics textbooks" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save University Textbooks" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Engineering &amp; Physics Textbooks (Set of 5)</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Good · Posted 3h ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Kandy · <span class="font-mono tabular-nums">2.0 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 4 -->
+            <article data-cat="furniture" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_office_chair.jpg" alt="Black ergonomic mesh office chair" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Ergonomic Office Chair" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Ergonomic Mesh Office Chair</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Fair · Height lever works · 5h ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Malabe · <span class="font-mono tabular-nums">4.5 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 5 -->
+            <article data-cat="sports" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_bicycle.jpg" alt="Blue and black 26-inch mountain bicycle" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-light-surface-variant text-light-on-surface-variant font-body text-label-sm">Repairable</span>
+                <button type="button" aria-label="Save Mountain Bicycle" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">26" Mountain Bicycle (Needs Brake Cable)</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Repairable · Posted 6h ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Gampaha · <span class="font-mono tabular-nums">5.2 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 6 -->
+            <article data-cat="furniture" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_study_table.jpg" alt="Wooden study table" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Wooden Study Table" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Compact Teak Study Desk</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Good · Posted 9h ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Kurunegala · <span class="font-mono tabular-nums">3.4 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 7 -->
+            <article data-cat="electronics" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_table_fan.jpg" alt="White electric table fan" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Table Fan" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Singer 12" Table Fan</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Like New · Posted 1d ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Galle · <span class="font-mono tabular-nums">4.1 km</span></span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Item 8 -->
+            <article data-cat="kitchen" class="item-card bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 overflow-hidden shadow-sm hover:shadow-md transition-all duration-state-change flex flex-col h-full">
+              <div class="aspect-[4/3] relative overflow-hidden bg-light-surface-container">
+                <img src="../../images/item_rice_cooker.jpg" alt="Electric rice cooker" class="w-full h-full object-cover">
+                <span class="absolute top-3 left-3 inline-flex items-center px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-body text-label-sm">Free · Available</span>
+                <button type="button" aria-label="Save Rice Cooker" class="save-btn absolute top-3 right-3 w-9 h-9 rounded-full bg-light-surface-container-lowest/90 text-light-on-surface hover:text-light-primary inline-flex items-center justify-center shadow-sm">
+                  <span class="material-symbols-outlined text-[20px]" aria-hidden="true">bookmark_border</span>
+                </button>
+              </div>
+              <div class="p-4 flex flex-col justify-between flex-1 gap-2">
+                <div>
+                  <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Abans 1.8L Rice Cooker</h3>
+                  <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Good · Posted 1d ago</p>
+                </div>
+                <div class="pt-2 border-t border-light-outline-variant/40 flex items-center justify-between text-light-on-surface-variant">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Jaffna · <span class="font-mono tabular-nums">2.9 km</span></span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <!-- WANTED REQUESTS VIEW (Shown when Wanted tab is clicked, plus spotlight below) -->
+      <section id="wanted-requests" class="bg-light-surface-container-low border-t border-light-outline-variant/50 py-10 px-6">
+        <div class="max-w-7xl mx-auto">
+          <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">What people in the community are looking for</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Have one of these at home? Offer it directly to a neighbour who needs it.</p>
+            </div>
+            <button type="button" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-light-secondary text-light-on-secondary hover:opacity-95 transition-opacity">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">campaign</span>
+              <span data-design-text-token="label-lg" class="font-body text-label-lg">Post a Wanted Request</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+            <!-- Wanted Card 1 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-4 shadow-sm h-full">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-secondary">Wanted · Furniture</span>
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-light-on-surface-variant">Malabe · Within 10 km</span>
+                </div>
+                <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Wooden Study Table for University Dorm</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Looking for a sturdy desk for final year thesis work. Any fair condition is fine—I can collect by tuk-tuk.</p>
+              </div>
+              <footer class="pt-3 border-t border-light-outline-variant/40 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Kavinda P.</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-on-surface-variant">Needed by Jan 10</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Offer Item</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Wanted Card 2 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-4 shadow-sm h-full">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-secondary">Wanted · Books &amp; Education</span>
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-light-on-surface-variant">Kandy · Within 15 km</span>
+                </div>
+                <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Scientific Calculator for A/L Student</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Need a working Casio fx-991 or similar scientific calculator for my younger sister's Combined Maths classes.</p>
+              </div>
+              <footer class="pt-3 border-t border-light-outline-variant/40 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Nimali S.</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-on-surface-variant">Needed by Jan 05</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Offer Item</span>
+                </button>
+              </footer>
+            </article>
+
+            <!-- Wanted Card 3 -->
+            <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/60 p-5 flex flex-col justify-between gap-4 shadow-sm h-full">
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-secondary">Wanted · Baby &amp; Children</span>
+                  <span data-design-text-token="label-sm" class="font-mono text-label-sm text-light-on-surface-variant">Colombo · Within 10 km</span>
+                </div>
+                <h3 data-design-text-token="title-md" class="font-body text-title-md text-light-on-surface">Foldable Baby Stroller</h3>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Looking for a clean, working stroller for our 8-month-old. Happy to pass it on again when she outgrows it.</p>
+              </div>
+              <footer class="pt-3 border-t border-light-outline-variant/40 flex items-center justify-between gap-3">
+                <div class="flex flex-col">
+                  <span data-design-text-token="label-md" class="font-body text-label-md text-light-on-surface">Fathima R.</span>
+                  <span data-design-text-token="label-sm" class="font-body text-label-sm text-light-on-surface-variant">Flexible timing</span>
+                </div>
+                <button type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-light-primary text-light-on-primary hover:bg-light-primary-container transition-colors">
+                  <span data-design-text-token="label-md" class="font-body text-label-md">Offer Item</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Shared Footer -->
+    <footer class="bg-light-surface-container-lowest border-t border-light-outline-variant/60 py-8 px-6">
+      <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div class="flex flex-col gap-1">
+          <span data-design-text-token="title-md" class="font-headline text-title-md text-light-on-surface">Saviya · Sri Lanka</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-variant">Community-driven zero-cost sharing. No money, no fees, no commercial listings.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-6 text-label-md text-light-on-surface-variant">
+          <a href="#safety" class="hover:text-light-primary">Collection Safety</a>
+          <a href="#guidelines" class="hover:text-light-primary">Community Guidelines</a>
+          <a href="#languages" class="hover:text-light-primary">English · සිංහල · தமிழ்</a>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var searchInput = document.getElementById('marketplace-search');
+      var suggestions = document.getElementById('search-suggestions-dropdown');
+      var suggestionBtns = document.querySelectorAll('.suggestion-btn');
+
+      if (searchInput && suggestions) {
+        searchInput.addEventListener('focus', function () {
+          suggestions.hidden = false;
+          searchInput.setAttribute('aria-expanded', 'true');
+        });
+        document.addEventListener('click', function (e) {
+          if (!searchInput.contains(e.target) && !suggestions.contains(e.target)) {
+            suggestions.hidden = true;
+            searchInput.setAttribute('aria-expanded', 'false');
+          }
+        });
+        suggestionBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            searchInput.value = btn.textContent.replace(/^(history|trending_up)/, '').trim();
+            suggestions.hidden = true;
+          });
+        });
+      }
+
+      // Category chip filtering
+      var catChips = document.querySelectorAll('.cat-chip');
+      var itemCards = document.querySelectorAll('.item-card');
+      catChips.forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          var selected = chip.getAttribute('data-category');
+          catChips.forEach(function (c) {
+            c.setAttribute('aria-pressed', 'false');
+            c.classList.remove('bg-light-primary', 'text-light-on-primary');
+            c.classList.add('bg-light-surface-container-lowest', 'text-light-on-surface', 'border', 'border-light-outline-variant');
+          });
+          chip.setAttribute('aria-pressed', 'true');
+          chip.classList.add('bg-light-primary', 'text-light-on-primary');
+          chip.classList.remove('bg-light-surface-container-lowest', 'text-light-on-surface', 'border', 'border-light-outline-variant');
+
+          itemCards.forEach(function (card) {
+            if (selected === 'all' || card.getAttribute('data-cat') === selected) {
+              card.hidden = false;
+            } else {
+              card.hidden = true;
+            }
+          });
+        });
+      });
+
+      // Save bookmark toggle
+      var savedCount = 3;
+      var savedBadge = document.getElementById('saved-count-badge');
+      document.querySelectorAll('.save-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var icon = btn.querySelector('.material-symbols-outlined');
+          if (icon.textContent.trim() === 'bookmark_border') {
+            icon.textContent = 'bookmark';
+            icon.style.fontVariationSettings = "'FILL' 1";
+            btn.classList.add('text-light-primary');
+            savedCount += 1;
+          } else {
+            icon.textContent = 'bookmark_border';
+            icon.style.fontVariationSettings = "'FILL' 0";
+            btn.classList.remove('text-light-primary');
+            savedCount = Math.max(0, savedCount - 1);
+          }
+          if (savedBadge) savedBadge.textContent = String(savedCount);
+        });
+      });
+
+      // Language switcher demo
+      var copy = {
+        en: {
+          title: "Share what you don't need. Find what helps today.",
+          sub: "Browse free items offered by neighbours, students, and families across Sri Lanka—or post a wanted request when you can't find what you need.",
+          give: "Give Away an Item"
+        },
+        si: {
+          title: "ඔබට අවශ්‍ය නැති දේ බෙදාගන්න. අද උදව්වක් සොයාගන්න.",
+          sub: "ශ්‍රී ලංකාව පුරා අසල්වැසියන් සහ සිසුන් නොමිලේ ලබා දෙන භාණ්ඩ බලන්න—හෝ ඔබට අවශ්‍ය දෙයක් ඉල්ලුම් කරන්න.",
+          give: "භාණ්ඩයක් දෙන්න"
+        },
+        ta: {
+          title: "தேவையில்லாததைப் பகிருங்கள். இன்று உதவுவதைக் கண்டறியுங்கள்.",
+          sub: "இலங்கை முழுவதும் அயலவர்கள் மற்றும் மாணவர்கள் இலவசமாக வழங்கும் பொருட்களைப் பாருங்கள்—அல்லது தேவையானதைக் கோருங்கள்.",
+          give: "பொருளை வழங்குங்கள்"
+        }
+      };
+
+      var langBtns = document.querySelectorAll('.lang-btn');
+      langBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var lang = btn.getAttribute('data-lang');
+          langBtns.forEach(function (b) {
+            b.classList.remove('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+            b.classList.add('text-light-on-surface-variant');
+          });
+          btn.classList.add('bg-light-surface-container-lowest', 'text-light-primary', 'shadow-sm');
+          btn.classList.remove('text-light-on-surface-variant');
+
+          if (copy[lang]) {
+            document.getElementById('hero-title').textContent = copy[lang].title;
+            document.getElementById('hero-subtitle').textContent = copy[lang].sub;
+            document.getElementById('cta-give-away').textContent = copy[lang].give;
+          }
+        });
+      });
+
+      // Tabbed Discovery Hub toggle
+      var tabAvailable = document.getElementById('tab-available');
+      var tabWanted = document.getElementById('tab-wanted');
+      var availableView = document.getElementById('available-view');
+      if (tabAvailable && tabWanted && availableView) {
+        tabAvailable.addEventListener('click', function () {
+          tabAvailable.setAttribute('aria-selected', 'true');
+          tabWanted.setAttribute('aria-selected', 'false');
+          tabAvailable.classList.add('bg-light-primary', 'text-light-on-primary');
+          tabAvailable.classList.remove('text-light-on-surface-variant');
+          tabWanted.classList.remove('bg-light-primary', 'text-light-on-primary');
+          tabWanted.classList.add('text-light-on-surface-variant');
+          availableView.hidden = false;
+        });
+        tabWanted.addEventListener('click', function () {
+          tabWanted.setAttribute('aria-selected', 'true');
+          tabAvailable.setAttribute('aria-selected', 'false');
+          tabWanted.classList.add('bg-light-primary', 'text-light-on-primary');
+          tabWanted.classList.remove('text-light-on-surface-variant');
+          tabAvailable.classList.remove('bg-light-primary', 'text-light-on-primary');
+          tabAvailable.classList.add('text-light-on-surface-variant');
+          availableView.hidden = true;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

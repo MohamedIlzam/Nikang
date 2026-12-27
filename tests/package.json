@@ -1,0 +1,15 @@
+{
+  "name": "nikang-e2e-tests",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:journey": "playwright test e2e/marketplace-journey.spec.ts",
+    "test:responsive": "playwright test e2e/responsive.spec.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@types/node": "^22.0.0"
+  }
+}

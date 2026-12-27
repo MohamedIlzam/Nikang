@@ -1,0 +1,70 @@
+spring:
+  application:
+    name: nikang-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/nikang}
+    username: ${POSTGRES_USER:nikang}
+    password: ${POSTGRES_PASSWORD:nikang_local_dev_only}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    time-zone: UTC
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  servlet:
+    session:
+      cookie:
+        name: NIKANG_SESSION
+        http-only: true
+        same-site: lax
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when_authorized
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+nikang:
+  auth:
+    frontend-redirect-uri: ${FRONTEND_URL:http://localhost:3000}
+    idp-logout-url: ${OIDC_LOGOUT_URL:https://localhost:9443/oidc/logout}
+    registration-url: ${OIDC_REGISTRATION_URL:https://localhost:9443/accountrecoveryendpoint/register.do}
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  media:
+    endpoint: ${S3_ENDPOINT:http://localhost:9000}
+    public-base-url: ${S3_PUBLIC_BASE_URL:http://localhost:9000/nikang-media}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:nikang-media}
+    access-key: ${S3_ACCESS_KEY:nikang_minio_local}
+    secret-key: ${S3_SECRET_KEY:nikang_minio_local_secret}
+    max-file-size-bytes: ${MEDIA_MAX_FILE_SIZE_BYTES:5242880}
+    presign-expiry-minutes: ${MEDIA_PRESIGN_EXPIRY_MINUTES:10}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{requestId:-none}] %logger{36} - %msg%n"

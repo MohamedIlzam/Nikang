@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "ERROR: Node.js is required to run Nikang pre-commit security checks." >&2
+  exit 1
+fi
+
+echo "[pre-commit] Checking sensitive-file policy..."
+node scripts/security/check-sensitive-files.mjs --mode=all
+
+echo "[pre-commit] Running Gitleaks on staged changes..."
+node scripts/security/run-gitleaks.mjs --mode=staged

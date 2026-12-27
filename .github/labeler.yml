@@ -1,0 +1,52 @@
+# Automatic Pull Request labelling rules (actions/labeler v5 schema)
+# Note: Create these 8 labels manually in GitHub repository settings so every
+# rule can apply cleanly without missing-label confusion.
+
+frontend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "frontend/**"
+
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "backend/**"
+
+infrastructure:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "infrastructure/**"
+          - "**/Dockerfile*"
+          - "**/docker-compose*.yml"
+          - "**/docker-compose*.yaml"
+
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "docs/**"
+          - "**/*.md"
+
+ci/cd:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/**"
+          - ".coderabbit.yaml"
+
+testing:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "tests/**"
+          - "frontend/src/__tests__/**"
+          - "frontend/vitest.config.*"
+
+translation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "frontend/src/i18n/**"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "frontend/package.json"
+          - "frontend/package-lock.json"
+          - "backend/pom.xml"

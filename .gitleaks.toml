@@ -1,0 +1,6 @@
+# Official Gitleaks default ruleset — do not replace with weaker custom rules.
+# Any future allowlist entries must be narrowly scoped, documented, and reviewed.
+title = "Nikang Gitleaks Configuration"
+
+[extend]
+useDefault = true

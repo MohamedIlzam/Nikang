@@ -1,0 +1,65 @@
+# Default text normalization across Windows, macOS, and Linux
+* text=auto eol=lf
+
+# Frontend, backend, configuration, and documentation (LF)
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.mts text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.html text eol=lf
+*.svg text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.xml text eol=lf
+*.java text eol=lf
+*.kt text eol=lf
+*.properties text eol=lf
+*.sql text eol=lf
+*.graphql text eol=lf
+*.toml text eol=lf
+*.env.example text eol=lf
+*.sh text eol=lf
+*.webmanifest text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+*.dockerfile text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+mvnw text eol=lf
+CODEOWNERS text eol=lf
+
+# Windows scripts (CRLF)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+mvnw.cmd text eol=crlf
+
+# Binary assets (no line-ending conversion or text diff)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.avif binary
+*.bmp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.tar binary
+*.gz binary
+*.jar binary
+*.war binary
+*.p12 binary
+*.jks binary
