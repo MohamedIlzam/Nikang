@@ -2,7 +2,7 @@ name: nikang-local
 
 services:
   postgres:
-    image: postgis/postgis:16-3.4-alpine
+    image: postgis/postgis:18-3.7-alpine
     container_name: nikang-postgres
     restart: unless-stopped
     environment:
