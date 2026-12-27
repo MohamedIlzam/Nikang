@@ -66,7 +66,7 @@ services:
     restart: "no"
 
   wso2is:
-    image: wso2/wso2is:7.0.0
+    image: wso2/wso2is:7.3.0
     container_name: nikang-wso2is
     profiles: ["identity"]
     restart: unless-stopped
